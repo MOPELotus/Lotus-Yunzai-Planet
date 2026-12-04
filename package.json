@@ -1,0 +1,17 @@
+{
+  "name": "@lotus-yunzai/planet",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "lotusYunzai": {
+    "entry": "./index.ts"
+  },
+  "dependencies": {
+    "@lotus-yunzai/account": "workspace:*",
+    "@lotus-yunzai/hoyo-client": "workspace:*",
+    "@lotus-yunzai/http": "workspace:*",
+    "@lotus-yunzai/i18n": "workspace:*",
+    "@lotus-yunzai/skia": "workspace:*",
+    "skia-canvas": "4.0.2"
+  }
+}

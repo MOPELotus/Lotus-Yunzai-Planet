@@ -1,0 +1,134 @@
+import { fileURLToPath } from 'node:url';
+import { createProfileStore, ProfileError } from '@lotus-yunzai/account';
+import { createProfileHoyoClient } from '@lotus-yunzai/hoyo-client';
+import type { HoyoTransport } from '../../packages/hoyo-client/credentials.ts';
+import { createTranslator } from '../../packages/i18n/index.ts';
+import type { CommandModule, CommandReply, MessageFallbackContext } from '../../lib/commands.ts';
+import type { GroupTransport } from '../../lib/adapters/onebot-groups.ts';
+import { createCommunityApi, officialInvite, row, string, type CommunityRow } from './community-api.ts';
+import { createCommunityState, type ReminderKind } from './community-state.ts';
+import catalog from './i18n/zh-CN.json';
+const translate = createTranslator('planet', catalog.messages);
+const communityText = (key:string, data?:Record<string,string|number>) => translate(`community.${key}`,data);
+const prefix = /^(?:#(?:星布谷地|杏鲍菇)|planet|pp|p)\s*/iu;
+const reminderKinds: Record<string,ReminderKind> = { 活动:'activity',菜价:'veg',截止:'deadline',资讯:'news',生日:'birthday' };
+const listPaths = { 菜价:'/tickets?type=vegetable_price&limit=50',商店:'/shop/shop/items?limit=200',花卉种子:'/featured-flowers?limit=100',寄售:'/shop/consignment/items?limit=200',求购:'/shop/wanted/items?limit=200',组队:'/team-up?limit=60',排行:'/rankings/top',社区活动:'/activities?limit=50',邀请码:'/invites',谷地工坊:'/planet-share?limit=60' };
+const labels = { 菜价:'veg',商店:'shop',花卉种子:'seeds',寄售:'consignment',求购:'wanted',组队:'team',排行:'ranking',社区活动:'activities',邀请码:'invites',谷地工坊:'workshop',公告:'official',热帖:'hot',攻略帖:'guide',资讯:'news',智能问答:'qa' };
+function rows(data:unknown): CommunityRow[] { if(Array.isArray(data))return data.map(row);const d=row(data);if(Array.isArray(d.groups))return d.groups.flatMap(group=>{const g=row(group),size=row(g.size);return rows(size.items??g.items).map(item=>({...item,category:g.category}));});for(const k of ['items','tickets','rankings','list'])if(Array.isArray(d[k]))return (d[k] as unknown[]).map(row);return []; }
+function number(value:string|undefined,min=0,max=1_000_000) { const n=Number(value);if(!value||!Number.isFinite(n)||n<min||n>max)return;return n; }
+function safeUrl(value:unknown) { try { const u=new URL(string(value));return u.protocol==='https:'&&!u.username&&!u.password?u.href:''; }catch{return '';} }
+function compact(value:unknown) { return string(value,500).replace(/\s+/gu,' ').trim(); }
+function lines(item:CommunityRow): string {
+  const fields: [string,unknown][] = [
+    ['id',item.id],['item',item.item_name??item.related_name??item.flower??item.creature_name??item.species],['title',item.title],['note',item.content??item.description??item.detail],
+    ['author',item.author_name??item.authorName??item.player_name??item.uploaderName??item.author],['starCode',item.star_code??item.starCode],['price',item.price??item.related_value],
+    ['count',item.item_count??item.count],['size',item.size??item.size_cm??item.sizeCm??item.size_value],['catchCount',item.catch_count??item.catchCount],
+    ['game',item.game],['participants',item.max_players??item.maxPlayers],['start',item.start_at??item.startAt??item.start_time],['end',item.end_at??item.endAt??item.end_time],
+    ['reward',item.reward],['link',safeUrl(item.url??item.link)],
+  ];
+  if(item.code)fields.unshift(['invites',item.code]);
+  return fields.filter(([,value])=>value!==null&&value!==undefined&&value!=='').map(([key,value])=>`${communityText(key)}：${compact(value)}`).join('\n');
+}
+function forward(title:string,entries:readonly string[]): CommandReply { if(!entries.length)return communityText('empty',{title});if(entries.length===1)return `${title}\n${entries[0]}`;return {type:'forward',nodes:entries.map(entry=>`${title}\n${entry}`),batchSize:30}; }
+export function createCommunityCommands(options:{signal:AbortSignal;directory?:string;profileDirectory?:string;hoyoTransport?:HoyoTransport;transport?:HoyoTransport;groups?:GroupTransport;now?:()=>number}): CommandModule & { dispose(): void; runReminders(): Promise<void> } {
+  const profiles=createProfileStore(options.profileDirectory),client=createProfileHoyoClient(profiles,options.hoyoTransport??fetch),api=createCommunityApi(options.transport??fetch);
+  let state:ReturnType<typeof createCommunityState>|undefined;
+  const database=()=>state??=createCommunityState(options.directory??fileURLToPath(new URL('../../data/planet/',import.meta.url)));
+  const inflight=new Set<string>();let ticking=false,closed=false;
+  async function identity(qq:string,id:number,signal:AbortSignal,needsCode=true) {
+    const account=await profiles.accountContext(qq,id),roles=await client.fetchCheckinRoles(account,'hyg',signal),role=roles.find(r=>r.chosen)??roles[0];
+    if(!role)throw new ProfileError('missing','planet-role');
+    const verify=async()=>{signal.throwIfAborted();if((await profiles.accountContext(qq,id)).revision!==account.revision)throw new ProfileError('changed','planet-profile');};
+    await verify();const starCode=database().code(qq,id,role.uid);
+    return {uid:role.uid,name:role.nickname,starCode,verify,missingCode:needsCode&&!starCode};
+  }
+  async function news(kind:'official'|'hot'|'guide',signal:AbortSignal) { return (await api.news(kind,signal)).map(value=>{const post=row(value.post??value),id=string(post.post_id);return {id,title:compact(post.subject),url:/^\d+$/u.test(id)?`https://www.miyoushe.com/planet/article/${id}`:''};}); }
+  async function tick() {
+    if(ticking||closed||options.signal.aborted||!options.groups)return;ticking=true;
+    try {
+      const subscriptions=database().reminders();if(!subscriptions.length)return;
+      const online=new Set(options.groups.onlineBots()),now=(options.now??Date.now)(),date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
+      const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now).split(':').map(Number),hour=parts[0],minute=parts[1]??0;
+      const signal=AbortSignal.any([options.signal,AbortSignal.timeout(100_000)]);
+      const cache=new Map<string,unknown>();
+      const get=async(path:string)=>{if(!cache.has(path))cache.set(path,await api.get(path,signal));return cache.get(path);};
+      for(const sub of subscriptions) {try {
+        if(!online.has(sub.bot))continue;
+        const messages:{identity:string;text:string}[]=[];
+        if(sub.kind==='news')for(const entry of await news('official',signal))messages.push({identity:entry.id,text:communityText('newsReminder',{lines:[entry.title,entry.url].filter(Boolean).join('\n')})});
+        if(sub.kind==='veg'&&(hour===11||hour===19)&&minute<10)messages.push({identity:`${date}:${hour}`,text:communityText('vegReminder',{lines:rows(await get(listPaths.菜价)).slice(0,8).map(lines).join('\n\n')})});
+        if(sub.kind==='activity'||sub.kind==='deadline')for(const entry of rows(await get(listPaths.社区活动))) {
+          const time=string(sub.kind==='activity'?entry.start_at??entry.startAt??entry.start_time:entry.end_at??entry.endAt??entry.end_time);
+          const parsed=Date.parse(/(?:Z|[+-]\d\d:\d\d)$/u.test(time)?time:time.includes('T')?time+'+08:00':time.replace(' ','T')+'+08:00');
+          const remaining=parsed-now,offset=sub.kind==='activity'?3_600_000:86_400_000;
+          if(remaining>0&&remaining<=offset&&remaining>offset-600_000)messages.push({identity:`${string(entry.id)}:${time}`,text:communityText(sub.kind==='activity'?'activitySoon':'deadlineSoon',{title:compact(entry.title),time,link:safeUrl(entry.link)})});
+        }
+        if(sub.kind==='birthday'&&hour===9&&minute<10){
+          const data=await import('./assets/data/neighbors.json');const neighbors=Array.isArray(data.default.items)?data.default.items:[];
+          const monthDay=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit'}).format(now).replace('/','-');
+          for(const item of neighbors as CommunityRow[])if((()=>{const b=string(item.birthday),m=/^(\d{1,2})月(\d{1,2})日$/u.exec(b);return m?`${m[1]!.padStart(2,'0')}-${m[2]!.padStart(2,'0')}`:b;})()===monthDay)messages.push({identity:`${date}:${string(item.name)}`,text:communityText('birth',{name:string(item.name)})});
+        }
+        for(const message of messages){if(closed||options.signal.aborted)break;if(database().sent(sub.bot,sub.group_id,sub.kind,message.identity))continue;database().mark(sub.bot,sub.group_id,sub.kind,message.identity);await options.groups.sendGroup(sub.bot,sub.group_id,message.text);}
+      }catch{continue;}}
+      database().prune();
+    }catch{}finally{ticking=false;if(closed){state?.close();state=undefined;}}
+  }
+  const timer=setInterval(()=>{void tick();},60_000);timer.unref();
+  const stop=()=>{closed=true;clearInterval(timer);if(!ticking){state?.close();state=undefined;}};
+  options.signal.addEventListener('abort',stop,{once:true});
+  return {name:'@lotus-yunzai/planet-community',commands:{},runReminders:tick,dispose(){stop();options.signal.removeEventListener('abort',stop);},async fallback(message,context){
+    if(!prefix.test(message))return;let command=message.replace(prefix,'').trim();
+    const profile=/\s+档案\s*([1-9]\d{0,2})$/u.exec(command),id=Number(profile?.[1]??1);if(profile)command=command.slice(0,profile.index).trim();
+    if(command==='社区帮助')return communityText('help');
+    const matched=/^(星空码|绑定信息|提醒|智能问答|公告|热帖|攻略帖|资讯|菜价|商店|花卉种子|寄售|求购|组队|排行|社区活动|邀请码|谷地工坊)(?:\s+(.*))?$/su.exec(command);if(!matched)return;
+    const kind=matched[1]!,argument=matched[2]?.trim()??'',title=communityText(labels[kind as keyof typeof labels]??'community'),signal=AbortSignal.any([options.signal,context.privateCredentialSignal??options.signal,AbortSignal.timeout(100_000)]);
+    const qq=String(context.user_id??''),session=`${qq}:${id}`;
+    let writing=false;
+    try {
+      if(kind==='提醒') {
+        if(!context.group_id||!context.self_id)return communityText('groupOnly');
+        const toggle=/^(开|关)\s*(活动|菜价|截止|资讯|生日)$/u.exec(argument);
+        if(toggle){if(!(context.isMaster||context.member?.is_admin||context.member?.is_owner)||context.isDelegated)return communityText('permission');database().setReminder(context.self_id,context.group_id,reminderKinds[toggle[2]!]!,toggle[1]==='开');return communityText('reminderSaved',{title:communityText(reminderKinds[toggle[2]!]!),state:communityText(toggle[1]==='开'?'on':'off')});}
+        if(argument&&argument!=='设置')return communityText('invalid');
+        const enabled=new Set(database().reminders().filter(r=>r.bot===context.self_id&&r.group_id===context.group_id).map(r=>r.kind));return communityText('reminderStatus',{lines:Object.values(reminderKinds).map(k=>`${communityText(k)}：${communityText(enabled.has(k)?'on':'off')}`).join('\n')});
+      }
+      if(kind==='星空码'||kind==='绑定信息') {
+        const owner=await identity(qq,id,signal,false);if(!owner)return communityText('missingProfile',{id});
+        if(!argument)return communityText('bindInfo',{name:owner.name,uid:owner.uid,code:owner.starCode??communityText('unknown')});
+        if(kind==='绑定信息'||!/^[A-Za-z0-9]{4,16}$/u.test(argument)||context.isDelegated)return communityText('invalid');
+        await owner.verify();database().setCode(qq,id,owner.uid,argument);return communityText('saved');
+      }
+      if(['公告','热帖','攻略帖','资讯'].includes(kind)){const items=kind==='资讯'?(await Promise.all([news('official',signal),news('hot',signal)])).flat():await news(kind==='热帖'?'hot':kind==='攻略帖'?'guide':'official',signal);return forward(title,[...new Map(items.map(n=>[n.id,n])).values()].map(n=>[n.title,n.url].filter(Boolean).join('\n')));}
+      if(kind==='智能问答') {if(!argument||argument.length>1000)return communityText('invalid');const answer=row(await api.post('/ai-qa/chat',{question:argument,message:argument},signal));return string(answer.answer??answer.reply??answer.content??answer.text,12000)||communityText('qaEmpty');}
+      if(kind==='社区活动'&&/^\d+$/u.test(argument)) {const data=row(await api.get('/activities/'+argument,signal));return forward(title,[lines(row(data.item??data))]);}
+      const publish=/^发布\s+(.+)$/su.exec(argument),joinTeam=kind==='组队'?/^加入\s+(\d+)$/u.exec(argument):null,ranking=kind==='排行'?/^提交\s+(\S+)\s+(\d+(?:\.\d+)?)\s+(\d+)$/u.exec(argument):null;
+      if(publish||joinTeam||ranking||(kind==='邀请码'&&argument)){
+        if(context.isDelegated||inflight.has(session))return communityText('invalid');writing=true;inflight.add(session);
+        const owner=await identity(qq,id,signal,kind!=='邀请码');if(owner.missingCode)return communityText('missingCode');
+        const identityBody={starCode:owner.starCode,authorUid:owner.uid,authorName:owner.name};
+        await owner.verify();
+        if(kind==='邀请码') {const invite=officialInvite(argument);if(!invite)return communityText('invalid');await api.post('/invites',{...invite,activity:'star_gift',author_name:owner.name},signal);}
+        else if(joinTeam)await api.post(`/team-up/${joinTeam[1]}/join`,{uid:owner.uid,nickname:owner.name},signal);
+        else if(ranking){
+          const size=number(ranking[2],0.01,100_000),count=number(ranking[3],1,1_000_000);if(!size||!count||!Number.isInteger(count))return communityText('invalid');
+          const image=typeof context.message==='string'?undefined:context.message?.find(segment=>segment.type==='image');if(!image||image.type!=='image')return communityText('imageRequired');
+          const url=string(image.url??row(image.data).url??image.file);if(!url)return communityText('imageRequired');
+          const creatureData=await import('./assets/data/creatures.json');const creature=creatureData.default.items.find(item=>item.name===ranking[1]);if(!creature)return communityText('invalid');const category=creature.subcategory==='水生生物'?'鱼类':creature.subcategory==='海岸生物'?'海岸生物':'昆虫';
+          await api.submitRanking({type:'ranking',title:`${ranking[1]} - ${size}cm`,content:`${size}cm ×${count}`,...identityBody,additionalData:{itemName:ranking[1],itemCategory:category,category,sizeValue:size,captureCount:count}},url,signal,owner.verify);
+        } else if(publish){
+          const tokens=publish[1]!.split(/\s+/u);
+          if(kind==='商店')await api.post('/shop/shop/items',{...identityBody,itemName:publish[1]},signal);
+          else if(kind==='寄售'||kind==='求购') {const item=tokens[0],count=number(tokens[1],1,1_000_000),price=number(tokens[2]);if(!item||count===undefined||!Number.isInteger(count)||(kind==='寄售'&&price===undefined))return communityText('invalid');await api.post(kind==='寄售'?'/shop/consignment/items':'/shop/wanted/items',{...identityBody,itemName:item,count,...(kind==='寄售'&&{price})},signal);}
+          else if(kind==='组队'){const [game,name,players,startAt]=tokens,n=number(players,2,100);if(!game||!name||!n||!Number.isInteger(n)||!startAt||!Number.isFinite(Date.parse(startAt)))return communityText('invalid');await api.post('/team-up',{game,title:name,maxPlayers:n,startAt,uid:owner.uid,starCode:owner.starCode,nickname:owner.name},signal);}
+          else if(kind==='菜价'){const preset=await api.get('/admin/vegetable-preset/public',signal),crops=Array.isArray(preset)?preset:rows(preset),prices=tokens.map(token=>number(token));if(prices.length!==crops.length||prices.some(p=>p===undefined||!Number.isInteger(p)))return communityText('invalid');let done=0;try{for(let i=0;i<crops.length;i++){await owner.verify();const crop=typeof crops[i]==='string'?String(crops[i]):string(row(crops[i]).name??row(crops[i]).crop);await api.post('/tickets',{type:'vegetable_price',title:`${crop} ${prices[i]}`,content:`${crop}：${prices[i]}`,...identityBody,additionalData:{cropName:crop,price:prices[i]}},signal);done++;}}catch{return communityText('partial',{done,total:crops.length});}}
+          else return communityText('invalid');
+        }
+        await owner.verify();return communityText('submitted');
+      }
+      const path=listPaths[kind as keyof typeof listPaths];if(!path)return communityText('invalid');
+      let list=rows(await api.get(path,signal));if(argument)list=list.filter(item=>Object.values(item).some(value=>string(value).includes(argument)));
+      return forward(`${title} · ${communityText('source')}`,list.slice(0,200).map(lines));
+    }catch(error){if(signal.aborted)return;if(error instanceof ProfileError)return communityText(error.code==='changed'?'changed':'missingProfile',{id});return writing?communityText('writeFailure'):communityText('failure',{title});}
+    finally{if(writing)inflight.delete(session);}
+  }};
+}

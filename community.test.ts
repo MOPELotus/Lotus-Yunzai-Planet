@@ -1,0 +1,62 @@
+import { expect, test } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createCommunityApi, officialInvite } from './community-api.ts';
+import { createCommunityState } from './community-state.ts';
+import { createCommunityCommands } from './community.ts';
+
+test('community GET retries transient reads but writes never repeat',async()=>{
+ let reads=0,writes=0;
+ const api=createCommunityApi(async(_url,init)=>{if(init.method==='POST'){writes++;return new Response('down',{status:503});}reads++;return reads===1?new Response('down',{status:503}):Response.json({success:true,data:{items:[{id:7}]}});});
+ expect(await api.get('/team-up',AbortSignal.timeout(3000))).toEqual({items:[{id:7}]});expect(reads).toBe(2);
+ await expect(api.post('/team-up',{title:'fixture'},AbortSignal.timeout(1000))).rejects.toThrow();expect(writes).toBe(1);
+});
+test('community rejects false success, oversized payloads, redirects and untrusted invite URLs',async()=>{
+ for(const response of [Response.json({success:false}),new Response('x',{headers:{'Content-Length':String(3*1024*1024)}}),new Response('no',{status:302})]){
+  const api=createCommunityApi(async()=>response);await expect(api.get('/activities',AbortSignal.timeout(1000))).rejects.toThrow();
+ }
+ expect(officialInvite('ABCD1234')).toEqual({code:'ABCD1234',url:'https://planet.mihoyo.com/?shareCode=ABCD1234'});
+ for(const url of ['https://evil.example/?shareCode=ABCD','http://act.mihoyo.com/?shareCode=ABCD','https://act.mihoyo.com.evil.example/?shareCode=ABCD','https://u:p@act.mihoyo.com/?shareCode=ABCD','https://act.mihoyo.com:8443/?shareCode=ABCD'])expect(officialInvite(url)).toBeUndefined();
+ expect(officialInvite('https://act.mihoyo.com/planet/?m_code=ABCD')?.code).toBe('ABCD');
+});
+test('community state keys star codes by QQ, profile and actual game UID; subscriptions default off and persist',async()=>{
+ const directory=await mkdtemp(join(tmpdir(),'planet-community-'));
+ try{const state=createCommunityState(directory);expect(state.reminders()).toEqual([]);state.setCode('100',1,'1234567','STAR1');expect(state.code('100',1,'1234567')).toBe('STAR1');expect(state.code('100',2,'1234567')).toBeUndefined();expect(state.code('100',1,'7654321')).toBeUndefined();expect(state.code('101',1,'1234567')).toBeUndefined();state.setReminder(149,7,'news',true);state.mark(149,7,'news','post-1');state.close();const next=createCommunityState(directory);expect(next.reminders()).toEqual([{bot:149,group_id:7,kind:'news'}]);expect(next.sent(149,7,'news','post-1')).toBe(true);next.setReminder(149,7,'news',false);expect(next.reminders()).toEqual([]);next.close();}finally{await rm(directory,{recursive:true,force:true});}
+});
+test('community query uses real endpoint result and no fallback mock; multiple records are one merged forward',async()=>{
+ const directory=await mkdtemp(join(tmpdir(),'planet-community-')),abort=new AbortController();let path='';
+ const module=createCommunityCommands({signal:abort.signal,directory,transport:async(url)=>{path=url.pathname+url.search;return Response.json({success:true,data:{items:[{id:1,item_name:'苹果',star_code:'STAR1'},{id:2,item_name:'竹笋',star_code:'STAR2'}]}});}});
+ try{const reply=await module.fallback!('p寄售',{user_id:100} as never);expect(path).toBe('/api/shop/consignment/items?limit=200');expect(reply).toMatchObject({type:'forward',batchSize:30});expect(JSON.stringify(reply)).toContain('苹果');expect(JSON.stringify(reply)).toContain('竹笋');expect(await module.fallback!('#帮助',{} as never)).toBeUndefined();}finally{await module.dispose?.();abort.abort();await rm(directory,{recursive:true,force:true});}
+});
+test('community reminder changes require current group administrator; generic members cannot subscribe groups',async()=>{
+ const directory=await mkdtemp(join(tmpdir(),'planet-community-')),abort=new AbortController(),module=createCommunityCommands({signal:abort.signal,directory});
+ try{const context={user_id:100,self_id:149,group_id:7,isMaster:false};const denied=await module.fallback!('p提醒 开资讯',context as never);expect(String(denied)).toContain('管理员');const probe=createCommunityState(directory);expect(probe.reminders()).toEqual([]);probe.close();const accepted=await module.fallback!('p提醒 开资讯',{...context,member:{is_admin:true,is_owner:false}} as never);expect(String(accepted)).toContain('开启');expect(String(await module.fallback!('p提醒',context as never))).toContain('资讯');}finally{await module.dispose?.();abort.abort();await rm(directory,{recursive:true,force:true});}
+});
+test('community ranking refuses private image URLs before network requests',async()=>{
+ let requests=0;const api=createCommunityApi(async()=>{requests++;return Response.json({});});
+ await expect(api.submitRanking({},'http://127.0.0.1/private',AbortSignal.timeout(1000))).rejects.toThrow();expect(requests).toBe(0);
+});
+
+test('community rankings flatten grouped live API schema and expose species size and player',async()=>{
+ const abort=new AbortController(),module=createCommunityCommands({signal:abort.signal,transport:async(url)=>{expect(url.pathname).toBe('/api/rankings/top');return Response.json({success:true,data:{groups:[{category:'鱼类',size:{items:[{id:1,creature_name:'草鱼',size:65.5,player_name:'Fixture'}]}}]}});}});
+ try{const reply=await module.fallback!('p排行 草鱼',{} as never);expect(String(reply)).toContain('65.5');expect(String(reply)).toContain('草鱼');expect(String(reply)).toContain('Fixture');}finally{module.dispose();abort.abort();}
+});
+test('community reminder subscriptions isolate failed groups and deduplicate already attempted sends',async()=>{
+ const directory=await mkdtemp(join(tmpdir(),'planet-community-')),abort=new AbortController(),sent:number[]=[];
+ const state=createCommunityState(directory);state.setReminder(149,7,'news',true);state.setReminder(149,8,'news',true);state.close();
+ const module=createCommunityCommands({signal:abort.signal,directory,transport:async()=>Response.json({retcode:0,data:{list:[{post:{post_id:'123',subject:'Fixture'}}]}}),groups:{onlineBots:()=>[149],async listGroups(){return [];},async sendGroup(_bot,group){sent.push(group);if(group===7)throw Error('fixture disconnect');return 42;},async deleteMessage(){}}});
+ try{await module.runReminders();await module.runReminders();expect(sent).toEqual([7,8]);}finally{module.dispose();abort.abort();await rm(directory,{recursive:true,force:true});}
+});
+test('community publishing uses verified profile role, never forwards cookies, and preserves explicit quantity/price order',async()=>{
+ const directory=await mkdtemp(join(tmpdir(),'planet-community-')),abort=new AbortController();
+ const profileDirectory=join(directory,'users');await import('node:fs/promises').then(fs=>fs.mkdir(profileDirectory));
+ await Bun.write(join(profileDirectory,'42.yaml'),Bun.YAML.stringify({version:1,user:{qq:'42'},profile:{id:1},enabled:false,account:{stuid:'67890',ltuid:'67890',mid:'fixture',stoken:'v2_fixture-stoken',cookie:'ltuid_v2=67890; cookie_token_v2=fixture-secret'},device:{id:'fixture-device',fp:'fixture-fp',bound:true}}));
+ const bodies:unknown[]=[];
+ const module=createCommunityCommands({signal:abort.signal,directory:join(directory,'state'),profileDirectory,hoyoTransport:async()=>Response.json({retcode:0,data:{list:[{game_biz:'hyg_cn',game_uid:'100000042',region:'prod_gf_cn',nickname:'Fixture'}]}}),transport:async(_url,init)=>{bodies.push(JSON.parse(String(init.body)));expect(new Headers(init.headers).has('Cookie')).toBe(false);return Response.json({success:true,data:{id:1}});}});
+ try{
+  expect(String(await module.fallback!('p星空码 STAR42',{user_id:42} as never))).toContain('保存');
+  expect(String(await module.fallback!('p寄售 发布 苹果 3 120',{user_id:42} as never))).toContain('已提交');
+  expect(bodies).toEqual([{starCode:'STAR42',authorUid:'100000042',authorName:'Fixture',itemName:'苹果',count:3,price:120}]);expect(JSON.stringify(bodies)).not.toContain('secret');
+ }finally{module.dispose();abort.abort();await rm(directory,{recursive:true,force:true});}
+});
