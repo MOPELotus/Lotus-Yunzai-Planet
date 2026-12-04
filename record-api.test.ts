@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { normalizePlanetRecord, readPlanetRecord, type PlanetSource } from './record-api.ts';
+import { normalizePlanetRecord, planetHouseScore, readPlanetRecord, type PlanetSource } from './record-api.ts';
 import { getDefaultCaptchaSolver, setDefaultCaptchaSolver } from '../../packages/hoyo-client/captcha.ts';
 const role = { uid: '100000042', region: 'prod_gf_cn', gameBiz: 'hyg_cn', chosen: true, nickname: 'fixture' };
 const source = { qq:'42', profileId:1, revision:'fixture', account: {cookie:'ltuid=42; ltoken=fixture'}, device:{id:'fixture-device',fp:'fixture-fp'}, role } as PlanetSource;
@@ -46,4 +46,25 @@ test('planet refuses stale profile and surfaces expired credentials without misc
  const changed=new Error('profile changed');let calls=0;
  await expect(readPlanetRecord(source,async()=>{calls++;return ok(index);},{signal:AbortSignal.timeout(1000),verify:async()=>{throw changed;}})).rejects.toBe(changed);expect(calls).toBe(0);
  await expect(readPlanetRecord(source,async()=>Response.json({retcode:10102}),{signal:AbortSignal.timeout(1000)})).rejects.toMatchObject({retcode:10102});
+});
+
+const card = (value: unknown, overrides = {}) => ({ retcode: 0, data: { list: [{ game_id: 10, game_role_id: role.uid, region: role.region, has_role: true, data: [{ name: '房屋评分', value }], ...overrides }] } });
+test('house score retains zero and rejects other roles, regions and ambiguous cards', () => {
+ expect(planetHouseScore(card('0'), role)).toBe(0);
+ expect(planetHouseScore(card('1234'), role)).toBe(1234);
+ for (const response of [card('-1'), card('NaN'), card('1', {game_role_id:'999'}), card('1',{region:'other'}), card('1',{game_id:2}), card('1',{has_role:false}), {retcode:0,data:{list:[...card('1').data.list,...card('2').data.list]}}]) expect(planetHouseScore(response,role)).toBeUndefined();
+});
+test('optional card request is bound to account ID; transport failure preserves the core record', async () => {
+ const withId = {...source, account: {...source.account, ltuid:'42'}} as PlanetSource;
+ for (const fail of [false,true]) {
+  const result = await readPlanetRecord(withId,async(url,init)=>{
+   if(url.pathname.includes('getGameRecordCard')) {
+    expect(url.searchParams.get('uid')).toBe('42');
+    if(fail)return Response.json({retcode:1034});
+    return ok(card('0').data);
+   }
+   return ok(part(url.pathname));
+  },{signal:AbortSignal.timeout(1000)});
+  expect(result.houseScore).toBe(fail?undefined:0);expect(result.uid).toBe(role.uid);
+ }
 });

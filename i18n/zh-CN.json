@@ -171,7 +171,8 @@
     "community.vegReminder": "菜价即将刷新。\n{lines}",
     "community.newsReminder": "星布谷地新资讯：\n{lines}",
     "community.writeNotice": "发布内容将公开游戏名、UID及星空码。",
-    "community.partial": "菜价已提交 {done}/{total} 项，请核对后再操作。"
+    "community.partial": "菜价已提交 {done}/{total} 项，请核对后再操作。",
+    "lib.planet.houseScoreLabel": "房屋评分"
   },
   "parameters": {
     "catalog.total": {

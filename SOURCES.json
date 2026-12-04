@@ -4,7 +4,7 @@
   "branch": "main",
   "license": "AGPL-3.0",
   "licenseFile": "LICENSE",
-  "reviewedHead": "57cc3c345f3f3b0296ebd9cbd9870e0113ab79d1",
+  "reviewedHead": "45d0d53f135465df36049bdafe51fbcce6bd6c55",
   "adoptedHead": "57cc3c345f3f3b0296ebd9cbd9870e0113ab79d1",
   "adoption": "scoped-adaptation",
   "scopes": [

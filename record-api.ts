@@ -17,6 +17,7 @@ export interface PlanetRecord {
   readonly galaxy: string;
   readonly treeLevel: number;
   readonly loginDays: number;
+  readonly houseScore?: number;
   readonly online: boolean;
   readonly codex: { readonly score: number; readonly current: number; readonly total: number; readonly percent: number;
     readonly items: readonly { readonly name: string; readonly current: number; readonly total: number }[] };
@@ -54,6 +55,18 @@ export function normalizePlanetRecord(uid: string, index: Json, basic: Json, res
     recentAchievement: count(achievement.most_recent_score), residents: rows(residents.nap_list).map(x => ({ id: count(x.id), name: text(x.name_mi18n), level: count(x.favor_level), icon: normalizeProfileRoleArtworkUrl(x.icon) })) };
 }
 
+export function planetHouseScore(payload: unknown, role: Pick<GameRole, 'uid' | 'region'>): number | undefined {
+  const response = object(payload), body = object(response?.data);
+  if (response?.retcode !== 0 || !Array.isArray(body?.list)) return;
+  const matching = body.list.map(object).filter(row => row && row.game_id === 10 && row.region === role.region && String(row.game_role_id) === role.uid && row.has_role !== false);
+  if (matching.length !== 1 || !Array.isArray(matching[0]?.data)) return;
+  const scores = matching[0].data.map(object).filter(row => row?.name === '房屋评分');
+  if (scores.length !== 1) return;
+  const raw = scores[0]?.value;
+  const value = typeof raw === 'string' && /^\d{1,12}$/u.test(raw) ? Number(raw) : raw;
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+}
+
 /** Read the three official planet-card endpoints; background mutation is deliberately separate. */
 export async function readPlanetRecord(source: PlanetSource, transport: HoyoTransport,
   options: { readonly signal: AbortSignal; readonly verify?: () => Promise<void>; readonly allowManual?: boolean }) {
@@ -68,10 +81,10 @@ export async function readPlanetRecord(source: PlanetSource, transport: HoyoTran
   if (device.fp) headers.set('x-rpc-device_fp', device.fp);
   const request = withReadRetries(transport);
   let challengeTrace: string | undefined;
-  async function api(url: URL, requestHeaders: Headers, body?: Json) {
+  async function api(url: URL, requestHeaders: Headers, body?: Json, timeoutMs = 20_000) {
     await guard();
     let response: Response;
-    const deadline = AbortSignal.any([signal, AbortSignal.timeout(20_000)]);
+    const deadline = AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
     try { response = await request(url, { method: body ? 'POST' : 'GET', headers: requestHeaders,
       ...(body && { body: JSON.stringify(body) }), signal: deadline, redirect: 'error', proxy: false }); }
     catch (error) { await guard(); if (deadline.aborted) throw error; invalid('transport'); }
@@ -131,6 +144,14 @@ export async function readPlanetRecord(source: PlanetSource, transport: HoyoTran
     return data(payload);
   }
   const index = await read('index'), basic = await read('role/basicInfo'), residents = await read('npc/basic');
+  let houseScore: number | undefined;
+  const accountId = account.ltuid || account.stuid;
+  if (typeof accountId === 'string' && /^[1-9]\d{0,19}$/u.test(accountId)) {
+    const url = new URL('https://api-takumi-record.mihoyo.com/game_record/card/wapi/getGameRecordCard');
+    url.searchParams.set('uid', accountId);
+    try { houseScore = planetHouseScore(await api(url, headers, undefined, 5_000), role); }
+    catch { await guard(); }
+  }
   await guard();
-  return normalizePlanetRecord(role.uid, index, basic, residents);
+  return { ...normalizePlanetRecord(role.uid, index, basic, residents), ...(houseScore !== undefined && { houseScore }) };
 }

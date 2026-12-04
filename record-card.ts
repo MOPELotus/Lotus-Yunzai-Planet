@@ -14,6 +14,7 @@ export function planetOverviewModel(record: PlanetRecord, profileId: number, kin
     [$t('lib.planet.scoreLabel'), record.codex.score], [$t('lib.planet.collectionLabel'), `${record.codex.current}/${record.codex.total} (${record.codex.percent}%)`], ...collection,
   ] : [
     [$t('lib.planet.daysLabel'), record.loginDays], [$t('lib.planet.treeLabel'), record.treeLevel], [$t('lib.planet.scoreLabel'), record.codex.score],
+    ...(record.houseScore !== undefined ? [[$t('lib.planet.houseScoreLabel'), record.houseScore] as const] : []),
     ...collection,
     [$t('lib.planet.statusLabel'), $t(record.online ? 'lib.planet.online' : 'lib.planet.offline')],
     [$t('lib.planet.recentAchievementLabel'), record.recentAchievement],

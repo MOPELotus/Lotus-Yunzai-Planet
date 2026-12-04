@@ -9,6 +9,9 @@ test('planet overview retains every collection count and uses resident favor lev
   const before=JSON.stringify(record), model=planetOverviewModel(record,2);
   expect(model.uid).toBe(record.uid);expect(model.name).toContain(record.nickname);
   expect(model.rows.flat().map(row=>row[1])).toEqual([7,3,812,'1/100','2/101','3/102','4/103','5/104','6/105','离线',20]);
+  const enriched = planetOverviewModel({...record,houseScore:0},2);
+  expect(enriched.rows.flat().some(([name,value])=>name==='房屋评分' && value===0)).toBe(true);
+  expect(enriched.rows).toHaveLength(4);
   expect(model.avatars).toHaveLength(8);expect(model.avatars[0]).toMatchObject({name:'Resident0',level:12});
   expect(planetOverviewModel(record,2,'居民').rows.flat()).toEqual(record.residents.slice(0,8).map(row=>[row.name,row.level]));
   expect(planetOverviewModel(record,2,'图鉴').rows.flat().map(row=>row[1])).toEqual([812,'71/2520 (2.8%)','1/100','2/101','3/102','4/103','5/104','6/105']);
