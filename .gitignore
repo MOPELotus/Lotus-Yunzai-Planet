@@ -1,6 +1,6 @@
 node_modules/
-internal/
-data/
-config/
+/internal/
+/data/
+/config/
 .env
 .env.*
