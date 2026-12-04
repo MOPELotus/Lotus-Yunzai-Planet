@@ -8,12 +8,12 @@ import { getDefaultCaptchaSolver, setDefaultCaptchaSolver } from '../../packages
 import { createManualRedeemLedger } from '../../lib/redeem-code-runner.ts';
 const role = { game_uid: '100000042', region: 'prod_gf_cn', game_biz: 'hyg_cn', is_chosen: true, nickname: 'fixture', level: '1' };
 const codes = () => [{code:'CODE_ONE',source:'https://www.miyoushe.com/planet/article/1'}, {code:'CODE_TWO',source:'https://www.miyoushe.com/planet/article/1'}];
-async function fixture(run: (env: { profiles: Parameters<typeof createPlanetAutoRedeemRunner>[0]; journal: string; setEnabled: (on:boolean)=>void; }) => Promise<void>) {
+async function fixture(run: (env: { profiles: Parameters<typeof createPlanetAutoRedeemRunner>[0]; journal: string; profileFile: string; setEnabled: (on:boolean)=>void; }) => Promise<void>) {
  const root=await mkdtemp(join(tmpdir(),'planet-auto-redeem-')),directory=join(root,'users');await mkdir(directory);
  await Bun.write(join(directory,'42.yaml'),Bun.YAML.stringify({user:{qq:'42'},profile:{id:1},account:{ltuid:'123',stuid:'123',stoken:'fixture',stoken_cookie:'stuid=123; stoken=fixture',cookie:'account_id=123; ltuid=123; cookie_token=fixture'}}));
  const store=createProfileStore(directory);let enabled=true;
- const profiles={accountContext:store.accountContext,async planetRedeemSettings(qq:string,id:number){return {enabled,loggedIn:true,revision:(await store.accountContext(qq,id)).revision,notify:{enabled:true,prefer:'private' as const,fallbackGroups:[]}};},async listPlanetRedeemProfiles(){return [{qq:'42',profileId:1}];}};
- try {await run({profiles,journal:join(root,'planet/redeem-ledger.json'),setEnabled:on=>{enabled=on;}});} finally {await rm(root,{recursive:true,force:true});}
+ const profiles={accountContext:store.accountContext,saveRefreshedCredentials:store.saveRefreshedCredentials,saveRoles:store.saveRoles,async planetRedeemSettings(qq:string,id:number){return {enabled,loggedIn:true,revision:(await store.accountContext(qq,id)).revision,notify:{enabled:true,prefer:'private' as const,fallbackGroups:[]}};},async listPlanetRedeemProfiles(){return [{qq:'42',profileId:1}];}};
+ try {await run({profiles,journal:join(root,'planet/redeem-ledger.json'),profileFile:join(directory,'42.yaml'),setEnabled:on=>{enabled=on;}});} finally {await rm(root,{recursive:true,force:true});}
 }
 test('planet automatic redemption filters expiry, uses CN role and browser UA, aggregates once and shares manual ledger',()=>fixture(async({profiles,journal})=>{
  let writes=0;const replies:string[]=[];
@@ -75,7 +75,7 @@ test('risk response stops the scan without attempting verification endpoints or 
  },{journal,wait:async()=>{},signal:new AbortController().signal,codes,notify:async()=>{replies++;}});
  try {await runner.run();await runner.run();}finally{setDefaultCaptchaSolver(previous);}
  expect(captchaCalls).toBe(0);
- expect(requests).toEqual(['/binding/api/getUserGameRolesByCookie','/common/apicdkey/api/webExchangeCdkey']);expect(replies).toBe(1);
+ expect(requests).toEqual(['/binding/api/getUserGameRolesByCookie','/common/apicdkey/api/webExchangeCdkey']);expect(replies).toBe(0);
 }));
 
 test('revision change during role lookup prevents redeeming another profile state',()=>fixture(async({profiles,journal})=>{
@@ -137,4 +137,52 @@ test('launch codes use their own expiry and unknown deadlines do not inherit a l
   {code:'STILL_VALID',source:'official'},
  ],notify:async()=>{}});
  await runner.run();await runner.run();expect(submitted).toEqual(['SERVER_EXPIRED','STILL_VALID']);
+}));
+test('explicit expired CookieToken renews once, rechecks same Planet role and resumes remaining codes without failure-only receipts',()=>fixture(async({profiles,journal})=>{
+ let lt=0,ck=0,now=100;const submitted:string[]=[],receipts:string[]=[];
+ const runner=createPlanetAutoRedeemRunner(profiles,async(url,init)=>{
+  if(url.pathname==='/account/auth/api/getLTokenBySToken'){lt++;return Response.json({retcode:0,data:{ltoken:'renewed-ltoken',uid:'123'}});}
+  if(url.pathname==='/auth/api/getCookieAccountInfoBySToken'){ck++;return Response.json({retcode:0,data:{cookie_token:'renewed-cookie',uid:'123'}});}
+  if(url.hostname==='hyg-sdk-s.mihoyo.com'){
+   submitted.push(url.searchParams.get('cdkey')!);
+   return Response.json(new Headers(init.headers).get('Cookie')?.includes('renewed-cookie')?{retcode:0,data:{}}:{retcode:-1071,message:'请先登录账号'});
+  }
+  return Response.json({retcode:0,data:{list:[role]}});
+ },{journal,signal:new AbortController().signal,codes,now:()=>now,wait:async(ms)=>{now+=ms;},notify:async(_p,reply,_s,verify)=>{await verify();receipts.push(reply);}});
+ await runner.run();await runner.run();
+ expect(submitted).toEqual(['CODE_ONE','CODE_ONE','CODE_TWO']);expect(lt).toBe(1);expect(ck).toBe(1);expect(receipts).toHaveLength(1);expect(receipts[0]).toContain('CODE_TWO');
+}));
+test('renewal cannot redirect redemption to a different Planet role and known login rejection releases reservation',()=>fixture(async({profiles,journal})=>{
+ let refreshed=false,writes=0,receipts=0;
+ const runner=createPlanetAutoRedeemRunner(profiles,async(url)=>{
+  if(url.pathname==='/account/auth/api/getLTokenBySToken')return Response.json({retcode:0,data:{ltoken:'renewed-ltoken',uid:'123'}});
+  if(url.pathname==='/auth/api/getCookieAccountInfoBySToken'){refreshed=true;return Response.json({retcode:0,data:{cookie_token:'renewed-cookie',uid:'123'}});}
+  if(url.hostname==='hyg-sdk-s.mihoyo.com'){writes++;return Response.json({retcode:-1071,message:'请先登录账号'});}
+  return Response.json({retcode:0,data:{list:[refreshed?{...role,game_uid:'100000999'}:role]}});
+ },{journal,signal:new AbortController().signal,codes,wait:async()=>{},notify:async()=>{receipts++;}});
+ await runner.run();expect(writes).toBe(1);expect(receipts).toBe(0);
+ const claim=await createManualRedeemLedger(journal).claim('123','planet',{uid:role.game_uid,region:role.region},'CODE_ONE');expect(claim).toBeDefined();await claim?.release();
+}));
+test('initial Planet role lookup renews expired LToken and carries refreshed context into submission',()=>fixture(async({profiles,journal})=>{
+ let lt=0,ck=0,lookups=0,writes=0,receipts=0;
+ const runner=createPlanetAutoRedeemRunner(profiles,async(url,init)=>{
+  if(url.pathname==='/account/auth/api/getLTokenBySToken'){lt++;return Response.json({retcode:0,data:{ltoken:'initial-renewed-ltoken',uid:'123'}});}
+  if(url.pathname==='/auth/api/getCookieAccountInfoBySToken'){ck++;return Response.json({retcode:0,data:{cookie_token:'initial-renewed-cookie',uid:'123'}});}
+  if(url.hostname==='hyg-sdk-s.mihoyo.com'){writes++;expect(new Headers(init.headers).get('Cookie')).toContain('initial-renewed-cookie');return Response.json({retcode:0,data:{}});}
+  lookups++;
+  return Response.json(new Headers(init.headers).get('Cookie')?.includes('initial-renewed-ltoken')?{retcode:0,data:{list:[role]}}:{retcode:-100,message:'登录失效'});
+ },{journal,signal:new AbortController().signal,codes:()=>codes().slice(0,1),wait:async()=>{},notify:async(_p,_reply,_signal,verify)=>{await verify();receipts++;}});
+ await runner.run();expect(lt).toBe(1);expect(ck).toBe(1);expect(lookups).toBe(2);expect(writes).toBe(1);expect(receipts).toBe(1);
+}));
+test('login refusal with failed renewal releases the code and a later login can redeem it',()=>fixture(async({profiles,journal,profileFile})=>{
+ let writes=0,receipts=0;
+ const runner=createPlanetAutoRedeemRunner(profiles,async(url,init)=>{
+  if(url.pathname.includes('SToken'))return Response.json({retcode:-100,message:'登录失效'});
+  if(url.hostname==='hyg-sdk-s.mihoyo.com'){writes++;return Response.json(new Headers(init.headers).get('Cookie')?.includes('relogged-cookie')?{retcode:0,data:{}}:{retcode:-1071,message:'请先登录账号'});}
+  return Response.json({retcode:0,data:{list:[role]}});
+ },{journal,signal:new AbortController().signal,codes:()=>codes().slice(0,1),wait:async()=>{},notify:async()=>{receipts++;}});
+ await runner.run();expect(writes).toBe(1);expect(receipts).toBe(0);
+ const claim=await createManualRedeemLedger(journal).claim('123','planet',{uid:role.game_uid,region:role.region},'CODE_ONE');expect(claim).toBeDefined();await claim!.release();
+ const doc=Bun.YAML.parse(await Bun.file(profileFile).text()) as any;doc.account.cookie='account_id=123; ltuid=123; cookie_token=relogged-cookie';await Bun.write(profileFile,Bun.YAML.stringify(doc));
+ await runner.run();expect(writes).toBe(2);expect(receipts).toBe(1);
 }));

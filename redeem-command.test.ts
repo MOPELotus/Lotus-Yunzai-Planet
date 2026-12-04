@@ -52,3 +52,57 @@ test('manual explicit cooldown releases the claim, gives an accurate prompt and 
  expect(await redeem('#星布谷地兑换 MANUAL_COLD',context)).toContain('兑换冷却');expect(writes).toBe(1);
  expect(await redeem('#星布谷地兑换 MANUAL_COLD',context)).toContain('成功');expect(writes).toBe(2);
 }));
+test('manual Planet redemption refreshes explicitly rejected CookieToken and retries same bound UID once',()=>fixture(async(directory)=>{
+ let lt=0,ck=0,writes=0;
+ const redeem=createPlanetRedeemCommand(directory,new AbortController().signal,async(url,init)=>{
+  if(url.pathname==='/account/auth/api/getLTokenBySToken'){lt++;return Response.json({retcode:0,data:{ltoken:'renewed-ltoken',uid:'123'}});}
+  if(url.pathname==='/auth/api/getCookieAccountInfoBySToken'){ck++;return Response.json({retcode:0,data:{cookie_token:'renewed-cookie',uid:'123'}});}
+  if(url.hostname==='hyg-sdk-s.mihoyo.com'){
+   writes++;expect(url.searchParams.get('uid')).toBe(role.game_uid);
+   return Response.json(new Headers(init.headers).get('Cookie')?.includes('renewed-cookie')?{retcode:0,data:{}}:{retcode:-1071,message:'请先登录账号'});
+  }
+  return Response.json({retcode:0,data:{list:[role]}});
+ });
+ expect(await redeem('#星布谷地兑换 CODE_ONE',context)).toContain('成功');expect(writes).toBe(2);expect(lt).toBe(1);expect(ck).toBe(1);
+ expect(await redeem('#星布谷地兑换 CODE_ONE',context)).toContain('请勿重复');expect(writes).toBe(2);
+}),10000);
+test('manual Planet unknown and risk results never attempt credential renewal',()=>fixture(async(directory)=>{
+ let exchanges=0,writes=0;
+ const redeem=createPlanetRedeemCommand(directory,new AbortController().signal,async(url)=>{
+  if(url.pathname.includes('SToken')){exchanges++;throw Error('unexpected refresh');}
+  if(url.hostname==='hyg-sdk-s.mihoyo.com'){writes++;return Response.json({retcode:1034,message:'captcha'});}
+  return Response.json({retcode:0,data:{list:[role]}});
+ });
+ await redeem('#星布谷地兑换 CODE_RISK',context);expect(writes).toBe(1);expect(exchanges).toBe(0);
+}));
+test('manual initial Planet role login refusal renews LToken without losing the refreshed profile revision',()=>fixture(async(directory)=>{
+ let lt=0,ck=0,lookups=0,writes=0;
+ const redeem=createPlanetRedeemCommand(directory,new AbortController().signal,async(url,init)=>{
+  if(url.pathname==='/account/auth/api/getLTokenBySToken'){lt++;return Response.json({retcode:0,data:{ltoken:'initial-renewed-ltoken',uid:'123'}});}
+  if(url.pathname==='/auth/api/getCookieAccountInfoBySToken'){ck++;return Response.json({retcode:0,data:{cookie_token:'initial-renewed-cookie',uid:'123'}});}
+  if(url.hostname==='hyg-sdk-s.mihoyo.com'){writes++;expect(new Headers(init.headers).get('Cookie')).toContain('initial-renewed-cookie');return Response.json({retcode:0,data:{}});}
+  lookups++;
+  return Response.json(new Headers(init.headers).get('Cookie')?.includes('initial-renewed-ltoken')?{retcode:0,data:{list:[role]}}:{retcode:-100,message:'登录失效'});
+ });
+ expect(await redeem('#星布谷地兑换 CODE_INIT',context)).toContain('成功');expect(lt).toBe(1);expect(ck).toBe(1);expect(lookups).toBe(2);expect(writes).toBe(1);
+}));
+test('manual failed login renewal does not permanently consume the code after relogin',()=>fixture(async(directory,profile)=>{
+ let writes=0;
+ const redeem=createPlanetRedeemCommand(directory,new AbortController().signal,async(url,init)=>{
+  if(url.pathname.includes('SToken'))return Response.json({retcode:-100,message:'登录失效'});
+  if(url.hostname==='hyg-sdk-s.mihoyo.com'){writes++;return Response.json(new Headers(init.headers).get('Cookie')?.includes('relogged-cookie')?{retcode:0,data:{}}:{retcode:-1071,message:'请先登录账号'});}
+  return Response.json({retcode:0,data:{list:[role]}});
+ });
+ expect(await redeem('#星布谷地兑换 CODE_RELOGIN',context)).toContain('登录');expect(writes).toBe(1);
+ const doc=Bun.YAML.parse(await Bun.file(profile).text()) as any;doc.account.cookie='account_id=123; ltuid=123; cookie_token=relogged-cookie';await Bun.write(profile,Bun.YAML.stringify(doc));
+ expect(await redeem('#星布谷地兑换 CODE_RELOGIN',context)).toContain('成功');expect(writes).toBe(2);
+ expect(await redeem('#星布谷地兑换 CODE_RELOGIN',context)).toContain('请勿重复');expect(writes).toBe(2);
+}));
+test('manual risk rejection retains the ledger instead of reopening the same write',()=>fixture(async(directory)=>{
+ let writes=0;
+ const redeem=createPlanetRedeemCommand(directory,new AbortController().signal,async(url)=>{
+  if(url.hostname==='hyg-sdk-s.mihoyo.com'){writes++;return Response.json({retcode:1034,message:'captcha'});}
+  return Response.json({retcode:0,data:{list:[role]}});
+ });
+ await redeem('#星布谷地兑换 CODE_RISK_HOLD',context);expect(await redeem('#星布谷地兑换 CODE_RISK_HOLD',context)).toContain('请勿重复');expect(writes).toBe(1);
+}));
