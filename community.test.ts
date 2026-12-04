@@ -60,3 +60,15 @@ test('community publishing uses verified profile role, never forwards cookies, a
   expect(bodies).toEqual([{starCode:'STAR42',authorUid:'100000042',authorName:'Fixture',itemName:'苹果',count:3,price:120}]);expect(JSON.stringify(bodies)).not.toContain('secret');
  }finally{module.dispose();abort.abort();await rm(directory,{recursive:true,force:true});}
 });
+
+test('symbol prefixes route community queries and help without consuming other games', async () => {
+ const directory=await mkdtemp(join(tmpdir(),'planet-community-symbol-')),abort=new AbortController();let reads=0;
+ const module=createCommunityCommands({signal:abort.signal,directory,transport:async()=>{reads++;return Response.json({success:true,data:{items:[{id:1,item_name:'苹果'}]}});}});
+ try {
+  for(const input of ['&寄售','＆寄售']) {const reply=await module.fallback!(input,{user_id:100} as never);expect(JSON.stringify(reply)).toContain('苹果');}
+  expect(reads).toBe(2);
+  expect(await module.fallback!('&社区帮助',{} as never)).toBe('点击查看帮助：\nhttps://www.lotusshared.cn/yunzai/');
+  for(const input of ['AT&T寄售','*寄售','%寄售','普通文字＆寄售','&&寄售']) expect(await module.fallback!(input,{} as never)).toBeUndefined();
+  expect(reads).toBe(2);
+ } finally {abort.abort();await module.dispose?.();await rm(directory,{recursive:true,force:true});}
+});

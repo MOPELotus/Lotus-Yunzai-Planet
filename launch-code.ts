@@ -23,7 +23,7 @@ export function planetLaunchMessages(now: number) {
 }
 
 export function planetLaunchCodeReply(message: string, now = Date.now()) {
-  if (!/^(?:#星布谷地|#杏鲍菇|p|pp|planet)(?:公测)?(?:兑换码|code)$/iu.test(message.trim())) return;
+  if (!/^(?:[&＆]|#星布谷地|#杏鲍菇|p|pp|planet)(?:公测)?(?:兑换码|code)$/iu.test(message.trim())) return;
   const { expired, messages } = planetLaunchMessages(now);
   return expired ? messages.join('\n') : { type: 'forward' as const, nodes: messages };
 }

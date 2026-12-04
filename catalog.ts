@@ -80,7 +80,7 @@ function ingredientScope(query: string) { const scope = new Set([query, query.en
             queue.push(p);
         }
 } return scope; }
-export function normalizePlanetCatalogMessage(message: string): string | undefined { const found = /^(?:#(?:星布谷地|杏鲍菇)|(?:planet|pp|p))\s*(.*)$/iu.exec(message.trim()); return found?.[1]?.trim(); }
+export function normalizePlanetCatalogMessage(message: string): string | undefined { const found = /^(?:[&＆]|#(?:星布谷地|杏鲍菇)|(?:planet|pp|p))\s*(.*)$/iu.exec(message.trim()); return found?.[1]?.trim(); }
 export function catalogQuery(kind: string, query = ''): CatalogModel {
     const categoryQuery = /^(菜谱|生物|鱼|海洋生物|海岸生物|陆地生物|作物|花卉|友邻|家具|服饰|发型|材料|植物|露卡果实)\s+(.+)$/u.exec(query);
     if ((kind === '图鉴' || kind === '物品') && categoryQuery) return catalogQuery(categoryQuery[1]!, categoryQuery[2]!);

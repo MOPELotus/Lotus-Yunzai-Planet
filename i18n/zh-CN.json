@@ -113,7 +113,7 @@
     "community.failure": "{title}查询失败，请稍后重试。",
     "community.writeFailure": "提交失败，请稍后核对站点记录，勿立即重复提交。",
     "community.saved": "星空码已保存。",
-    "community.missingCode": "请先发送「p星空码 星空码」登记当前档案的星空码。",
+    "community.missingCode": "请先发送「&星空码 星空码」登记当前档案的星空码。",
     "community.missingProfile": "请先登录档案 {id}，并确认已绑定星布谷地角色。",
     "community.changed": "档案已变更，请重新操作。",
     "community.submitted": "已提交，请以站点记录及审核结果为准。",

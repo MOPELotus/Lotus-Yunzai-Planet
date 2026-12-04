@@ -11,7 +11,7 @@ import { createCommunityState, type ReminderKind } from './community-state.ts';
 import catalog from './i18n/zh-CN.json';
 const translate = createTranslator('planet', catalog.messages);
 const communityText = (key:string, data?:Record<string,string|number>) => translate(`community.${key}`,data);
-const prefix = /^(?:#(?:星布谷地|杏鲍菇)|planet|pp|p)\s*/iu;
+const prefix = /^(?:[&＆]|#(?:星布谷地|杏鲍菇)|planet|pp|p)\s*/iu;
 const reminderKinds: Record<string,ReminderKind> = { 活动:'activity',菜价:'veg',截止:'deadline',资讯:'news',生日:'birthday' };
 const listPaths = { 菜价:'/tickets?type=vegetable_price&limit=50',商店:'/shop/shop/items?limit=200',花卉种子:'/featured-flowers?limit=100',寄售:'/shop/consignment/items?limit=200',求购:'/shop/wanted/items?limit=200',组队:'/team-up?limit=60',排行:'/rankings/top',社区活动:'/activities?limit=50',邀请码:'/invites',谷地工坊:'/planet-share?limit=60' };
 const labels = { 菜价:'veg',商店:'shop',花卉种子:'seeds',寄售:'consignment',求购:'wanted',组队:'team',排行:'ranking',社区活动:'activities',邀请码:'invites',谷地工坊:'workshop',公告:'official',热帖:'hot',攻略帖:'guide',资讯:'news',智能问答:'qa' };
