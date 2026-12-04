@@ -1,3 +1,4 @@
+import { systemHelpReply } from '../system/help-command.ts';
 import { fileURLToPath } from 'node:url';
 import { createProfileStore, ProfileError } from '@lotus-yunzai/account';
 import { createProfileHoyoClient } from '@lotus-yunzai/hoyo-client';
@@ -79,7 +80,7 @@ export function createCommunityCommands(options:{signal:AbortSignal;directory?:s
   return {name:'@lotus-yunzai/planet-community',commands:{},runReminders:tick,dispose(){stop();options.signal.removeEventListener('abort',stop);},async fallback(message,context){
     if(!prefix.test(message))return;let command=message.replace(prefix,'').trim();
     const profile=/\s+档案\s*([1-9]\d{0,2})$/u.exec(command),id=Number(profile?.[1]??1);if(profile)command=command.slice(0,profile.index).trim();
-    if(command==='社区帮助')return communityText('help');
+    if(command==='社区帮助')return systemHelpReply();
     const matched=/^(星空码|绑定信息|提醒|智能问答|公告|热帖|攻略帖|资讯|菜价|商店|花卉种子|寄售|求购|组队|排行|社区活动|邀请码|谷地工坊)(?:\s+(.*))?$/su.exec(command);if(!matched)return;
     const kind=matched[1]!,argument=matched[2]?.trim()??'',title=communityText(labels[kind as keyof typeof labels]??'community'),signal=AbortSignal.any([options.signal,context.privateCredentialSignal??options.signal,AbortSignal.timeout(100_000)]);
     const qq=String(context.user_id??''),session=`${qq}:${id}`;

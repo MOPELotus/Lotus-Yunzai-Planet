@@ -25,7 +25,7 @@
         "catalog-card.ts"
       ],
       "localSha256": {
-        "catalog.ts": "a4543bbcb4e9d9f1355ab04c08614621d952f9f519d8f65ca7e7996ded05b982",
+        "catalog.ts": "e35011e2e23071e5d8e329bf03ce8bc72fde3b50eef35f888c3d81c236c7e9b0",
         "catalog-card.ts": "4bc6173acecda77be87257ff2b65daa9c3f5d7e49c77dea8bb7d909736301ae5"
       }
     },
@@ -50,7 +50,7 @@
         "community-state.ts"
       ],
       "localSha256": {
-        "community.ts": "7c463c127a5030d67d582a732900673385f5a1ec7a44421c2bf2c3096e7bf6a0",
+        "community.ts": "c9a360234de21c8c5e383cb69094718bd347c0dcf4c2c43fc67217944a80856f",
         "community-api.ts": "b4706e98f40949abe18a5ab6a4daad1bac5a5495cf6e56a30db611c86a950d2b",
         "community-state.ts": "7d0e21b3d20fa80a821986983941f0450b866615c397e988666c88b5d8aa0e35"
       }

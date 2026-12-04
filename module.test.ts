@@ -11,9 +11,10 @@ test('native planet module combines help, preserves launch code and keeps unrela
  Bun.env.LOTUS_PROFILE_DIR=dir;
  const signal=new AbortController();const mod=createModule({signal:signal.signal,hoyoTransport:async()=>{throw Error('unexpected network');}});
  try {
-  expect(await mod.fallback?.('#帮助',context)).toBeUndefined();
-  const help=await mod.fallback?.('p帮助',context);expect(help).toMatchObject({type:'forward'});
-  expect(JSON.stringify(help)).toContain('菜谱');expect(JSON.stringify(help)).toContain('星空码');
+  expect(await mod.fallback?.('#帮助',context)).toBe('点击查看帮助：\nhttps://www.lotusshared.cn/yunzai/');
+  for (const input of ['p帮助','pphelp','planet帮助','#星布谷地帮助','#杏鲍菇帮助','p社区帮助']) {
+   expect(await mod.fallback?.(input,context)).toBe('点击查看帮助：\nhttps://www.lotusshared.cn/yunzai/');
+  }
   expect(await mod.fallback?.('p资料',context)).toContain('档案 1');
   expect(await mod.fallback?.('#星球名片',context)).toContain('档案 1');
   expect(await mod.fallback?.('pcode',context)).toMatchObject({type:'forward'});

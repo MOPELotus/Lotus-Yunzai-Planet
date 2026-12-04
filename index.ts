@@ -1,3 +1,4 @@
+import { isSystemHelpAlias, systemHelpReply } from '../system/help-command.ts';
 import { planetCommands } from './record-commands.ts';
 import { createCatalogCommands, normalizePlanetCatalogMessage } from './catalog.ts';
 import { createCommunityCommands } from './community.ts';
@@ -18,10 +19,7 @@ export function createModule({ signal, hoyoTransport = fetch, groups }: {
     name: '@lotus-yunzai/planet', commands: {}, dispose: community.dispose,
     async fallback(message, context) {
       const command = normalizePlanetCatalogMessage(message);
-      if (command === '帮助') {
-        const results = await Promise.all([catalog.fallback?.(message, context), community.fallback?.('p社区帮助', context)]);
-        return { type: 'forward', nodes: results.filter((item): item is string => typeof item === 'string') };
-      }
+      if (isSystemHelpAlias(message)) return systemHelpReply();
       const launch = planetLaunchCodeReply(message);
       if (launch !== undefined) return launch;
       const query = command === undefined ? message : /^名片(?:\s|$)/u.test(command)

@@ -21,7 +21,7 @@
       "source": "catalog.ts"
     },
     "community": {
-      "description": "星布谷地社区工具命令\n\n查询：菜价 / 商店 / 花卉种子 / 寄售 / 求购 / 组队 / 排行 / 社区活动 / 邀请码 / 谷地工坊 / 智能问答 / 公告 / 热帖 / 攻略帖\n\n操作：\np星空码 CODE\np菜价 发布 价格1 价格2 价格3\np寄售 发布 物品 数量 价格\np求购 发布 物品 数量\np组队 发布 游戏 名称 人数 YYYY-MM-DDTHH:mm\np组队 加入 编号\np排行 提交 物种 尺寸 次数（附截图）\np商店 发布 商品\np邀请码 链接\np提醒 开|关 活动|菜价|截止|资讯|生日\n\n说明：命令末尾加「档案2」可指定发布身份；发布及提交操作将公开游戏名、UID与星空码。",
+      "description": "星布谷地社区工具命令",
       "source": "plugins/planet/community.ts"
     }
   },
@@ -109,8 +109,6 @@
     "catalog.total": "共 {count} 项",
     "catalog.page": "第 {page}/{pages} 页",
     "catalog.failed": "图鉴查询失败。",
-    "catalog.help": "星布谷地图鉴指令：\np菜谱 名称/食材/效果/厨具\np图鉴 物品名\np生物 名称\np作物 名称\np花卉 名称\np杂交 花种\np友邻 名称\np礼物 物品\np生日\np星屿 资源名\np星海 H83\np家具列表 / p服饰列表 / p菜谱列表",
-    "community.help": "星布谷地社区工具命令\n\n查询：菜价 / 商店 / 花卉种子 / 寄售 / 求购 / 组队 / 排行 / 社区活动 / 邀请码 / 谷地工坊 / 智能问答 / 公告 / 热帖 / 攻略帖\n\n操作：\np星空码 CODE\np菜价 发布 价格1 价格2 价格3\np寄售 发布 物品 数量 价格\np求购 发布 物品 数量\np组队 发布 游戏 名称 人数 YYYY-MM-DDTHH:mm\np组队 加入 编号\np排行 提交 物种 尺寸 次数（附截图）\np商店 发布 商品\np邀请码 链接\np提醒 开|关 活动|菜价|截止|资讯|生日\n\n说明：命令末尾加「档案2」可指定发布身份；发布及提交操作将公开游戏名、UID与星空码。",
     "community.empty": "{title}暂无数据。",
     "community.failure": "{title}查询失败，请稍后重试。",
     "community.writeFailure": "提交失败，请稍后核对站点记录，勿立即重复提交。",

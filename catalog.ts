@@ -1,3 +1,4 @@
+import { systemHelpReply } from '../system/help-command.ts';
 import { createTranslator } from '../../packages/i18n/index.ts';
 import copy from './i18n/zh-CN.json';
 import type { CommandModule } from '../../lib/commands.ts';
@@ -163,7 +164,7 @@ export function createCatalogCommands(signal: AbortSignal): CommandModule {
             if (command === undefined)
                 return;
             if (command === '帮助' || command === '图鉴' || command === '物品')
-                return label('help');
+                return systemHelpReply();
             if (/^(?:兑换码|code)$/iu.test(command))
                 return label('codesUnavailable');
             const cleaned = command.replace(/^星屿特产\s+/u, '星屿 ');
