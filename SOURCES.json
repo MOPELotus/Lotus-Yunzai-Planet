@@ -2347,5 +2347,18 @@
     "gameVersion": null,
     "evidence": "unverified",
     "repositoryDateIsNotDataVersion": true
+  },
+  "officialRedemption": {
+    "configurationUrl": "https://gs.hoyoverse.com/lib/web-cdkey-exchange/hyg/main.js",
+    "configurationSha256": "91b3b6866f337668491cc919da0b76b55f41883a558d60e49593529f0ce0bbb4",
+    "configurationKey": "CDKEY_API_CONFIG.mihoyo.hyg_cn.production",
+    "endpoint": "https://hyg-sdk-s.mihoyo.com/common/apicdkey/api/webExchangeCdkey",
+    "method": "GET",
+    "business": "hyg_cn",
+    "region": "prod_gf_cn",
+    "localPaths": [
+      "redeem-command.ts",
+      "launch-code.ts"
+    ]
   }
 }

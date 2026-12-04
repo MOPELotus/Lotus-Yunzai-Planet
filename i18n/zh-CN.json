@@ -23,6 +23,10 @@
     "community": {
       "description": "星布谷地社区工具命令",
       "source": "plugins/planet/community.ts"
+    },
+    "redeem": {
+      "description": "星布谷地国服手动兑换码功能",
+      "source": "plugins/planet/redeem-command.ts"
     }
   },
   "messages": {
@@ -60,8 +64,8 @@
     "planet.expired": "米游社登录已失效，请重新登录或刷新Cookie。",
     "planet.risk": "安全验证未通过，请完成验证后重试。",
     "planet.rate": "请求过于频繁，请稍后再试。",
-    "redeem-preview.planet-launch.text_3220c0ee9b": "《星布谷地》公测前瞻兑换码",
-    "redeem-preview.planet-launch.text_49bbfc5d10": "兑换方式：游戏内【设置】—【账号】—【兑换码】，奖励在飞件箱领取。",
+    "redeem-preview.planet-launch.text_3220c0ee9b": "星布谷地兑换码",
+    "redeem-preview.planet-launch.text_49bbfc5d10": "兑换路径：游戏内设置 -> 账号 -> 兑换码，成功后在飞件箱领取。",
     "redeem-preview.planet-launch.text_538aa1829d": "本次公测兑换码已过期。",
     "redeem-preview.planet-launch.text_6470d3adae": "有效期至：2027-01-03 10:00:00 前（北京时间）",
     "redeem-preview.planet-launch.text_774a7bbaca": "官方页面：https://www.miyoushe.com/planet/article/79270201",
@@ -172,7 +176,16 @@
     "community.newsReminder": "星布谷地新资讯：\n{lines}",
     "community.writeNotice": "发布内容将公开游戏名、UID及星空码。",
     "community.partial": "菜价已提交 {done}/{total} 项，请核对后再操作。",
-    "lib.planet.houseScoreLabel": "房屋评分"
+    "lib.planet.houseScoreLabel": "房屋评分",
+    "redeem-preview.planet-launch.unknownExpiry": "未查到截止时间的兑换码请以游戏内实际兑换结果为准。",
+    "redeem-preview.planet-launch.sources": "信息汇总自官方公告、渠道及社区公开记录。",
+    "redeem.usage": "格式：&兑换码使用 CODE [档案N] （或 &兑换 CODE / &cdk-u CODE）",
+    "redeem.login": "档案{id}登录已失效，请重新登录。",
+    "redeem.missing": "档案{id}未找到唯一的星布谷地角色。",
+    "redeem.changed": "检测到档案信息变更，已停止兑换。",
+    "redeem.duplicate": "该兑换码已提交过，请勿重复操作。",
+    "redeem.failed": "本次兑换失败，请稍后重试。",
+    "redeem.result": "档案{id} · {code}：{status}"
   },
   "parameters": {
     "catalog.total": {

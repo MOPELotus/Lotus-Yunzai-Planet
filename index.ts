@@ -1,3 +1,4 @@
+import { createPlanetRedeemCommand } from './redeem-command.ts';
 import { isSystemHelpAlias, systemHelpReply } from '../system/help-command.ts';
 import { planetCommands } from './record-commands.ts';
 import { createCatalogCommands, normalizePlanetCatalogMessage } from './catalog.ts';
@@ -13,6 +14,7 @@ export function createModule({ signal, hoyoTransport = fetch, groups }: {
   readonly groups?: GroupTransport;
 }): CommandModule & { dispose(): void } {
   const records = planetCommands(Bun.env.LOTUS_PROFILE_DIR || undefined, signal, hoyoTransport);
+  const redeem = createPlanetRedeemCommand(Bun.env.LOTUS_PROFILE_DIR || undefined, signal, hoyoTransport);
   const catalog = createCatalogCommands(signal);
   const community = createCommunityCommands({ signal, profileDirectory: Bun.env.LOTUS_PROFILE_DIR || undefined, hoyoTransport, groups });
   return {
@@ -24,6 +26,8 @@ export function createModule({ signal, hoyoTransport = fetch, groups }: {
       if (launch !== undefined) return launch;
       const query = command === undefined ? message : /^名片(?:\s|$)/u.test(command)
         ? '#星布谷地资料' + command.slice(2) : '#星布谷地' + command;
+      const redemption = await redeem(query, context);
+      if (redemption !== undefined) return redemption;
       const record = await records.fallback?.(query, context);
       if (record !== undefined) return record;
       const info = await catalog.fallback?.(message, context);

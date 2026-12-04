@@ -1,23 +1,24 @@
 import { createTranslator as createTextTranslator } from "../../packages/i18n/index.ts";
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("planet", messageCatalog.messages);
-const expiresAt = Date.parse("2027-01-03T10:00:00+08:00");
+export const planetLaunchCodes: readonly { readonly code: string; readonly expiresAt?: number; readonly source: string }[] = [
+  { code: 'XBGD1204', expiresAt: Date.parse('2027-01-03T10:00:00+08:00'), source: 'https://www.miyoushe.com/planet/article/79269582' },
+  ...['XBGD1204CC', 'XBGDbzYY', 'XBGDtapHP', 'XBGDhykbFX', 'XBGD4399ICON'].map(code => ({ code, source: 'https://www.miyoushe.com/planet/article/79884348' })),
+];
 
 export function planetLaunchMessages(now: number) {
-  const expired = now >= expiresAt;
+  const available = planetLaunchCodes.filter(entry => entry.expiresAt === undefined || now < entry.expiresAt);
+  const expired = available.length === 0;
   return {
     expired,
     messages: [
       $t("redeem-preview.planet-launch.text_3220c0ee9b"),
-      ...(expired ? [$t("redeem-preview.planet-launch.text_538aa1829d")] : [
-        "XBGD1204",
-        $t("redeem-preview.planet-launch.text_7d4c901997"),
-        $t("redeem-preview.planet-launch.text_777be4e7d1"),
-        $t("redeem-preview.planet-launch.text_49bbfc5d10"),
-      ]),
-      $t("redeem-preview.planet-launch.text_6470d3adae"),
-      $t("redeem-preview.planet-launch.text_774a7bbaca"),
-      $t("redeem-preview.planet-launch.text_fe2d59990d"),
+      ...(expired ? [$t("redeem-preview.planet-launch.text_538aa1829d")] : available.map(entry =>
+        entry.code === 'XBGD1204' ? [entry.code, $t("redeem-preview.planet-launch.text_7d4c901997"), $t("redeem-preview.planet-launch.text_6470d3adae")].join('\n') : entry.code)),
+      ...(available.some(entry => entry.expiresAt === undefined) ? [$t('redeem-preview.planet-launch.unknownExpiry')] : []),
+      $t("redeem-preview.planet-launch.text_49bbfc5d10"),
+      $t('redeem-preview.planet-launch.sources'),
+      ...new Set(available.map(entry => entry.source)),
     ],
   };
 }
