@@ -15,7 +15,7 @@ test('planet launch code stays in its game module and expires at the official cu
 });
 
 test('channel codes preserve case, have separate expiry and never inherit launch deadline', () => {
- expect(planetLaunchCodes.map(row => row.code)).toEqual(['XBGD1204','XBGD1204CC','XBGDbzYY','XBGDtapHP','XBGDhykbFX','XBGD4399ICON','XBGDmysGZ']);
+ expect(planetLaunchCodes.map(row => row.code)).toEqual(['XBGD1204','XBGD1204CC','XBGDbzYY','XBGDtapHP','XBGDhykbFX','XBGD4399ICON','XBGDmysGZ','HANVT5WDAL86','XBGD666','XBGDYYDS']);
  expect(planetLaunchCodes.filter(row => row.expiresAt !== undefined)).toHaveLength(1);
  const result=planetLaunchMessages(Date.parse('2030-01-01T00:00:00Z'));
  for(const row of planetLaunchCodes.slice(1))expect(result.messages).toContain(row.code);

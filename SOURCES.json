@@ -2364,7 +2364,19 @@
     "codeSources": [
       "https://www.miyoushe.com/planet/article/79269582",
       "https://www.miyoushe.com/planet/article/79884348",
-      "https://www.miyoushe.com/planet/article/79969394"
-    ]
+      "https://www.miyoushe.com/planet/article/79969394",
+      "https://www.miyoushe.com/planet/article/79971286",
+      "https://www.easck.net/handbook/2026/12-04/1224147.shtml"
+    ],
+    "serverValidatedCodes": {
+      "date": "2026-12-04",
+      "codes": [
+        "XBGD666",
+        "XBGDYYDS"
+      ],
+      "method": "GET",
+      "http": 200,
+      "retcode": 0
+    }
   }
 }

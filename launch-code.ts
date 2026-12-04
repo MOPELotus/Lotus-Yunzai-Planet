@@ -5,6 +5,8 @@ export const planetLaunchCodes: readonly { readonly code: string; readonly expir
   { code: 'XBGD1204', expiresAt: Date.parse('2027-01-03T10:00:00+08:00'), source: 'https://www.miyoushe.com/planet/article/79269582' },
   ...['XBGD1204CC', 'XBGDbzYY', 'XBGDtapHP', 'XBGDhykbFX', 'XBGD4399ICON'].map(code => ({ code, source: 'https://www.miyoushe.com/planet/article/79884348' })),
   { code: 'XBGDmysGZ', source: 'https://www.miyoushe.com/planet/article/79969394' },
+  { code: 'HANVT5WDAL86', source: 'https://www.miyoushe.com/planet/article/79971286' },
+  ...['XBGD666', 'XBGDYYDS'].map(code => ({ code, source: 'https://www.easck.net/handbook/2026/12-04/1224147.shtml' })),
 ];
 
 export function planetLaunchMessages(now: number) {
