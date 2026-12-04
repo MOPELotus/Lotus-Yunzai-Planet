@@ -81,7 +81,7 @@ export function createPlanetAutoRedeemRunner(profiles: Profiles, transport: Hoyo
                 possiblySent = true;
                 lastSubmissionAt = now();
                 return transport(url, { ...init, headers });
-              }, signal, verify);
+              }, signal, verify, diagnostic => console.warn({ event: 'planet-redeem-diagnostic', diagnostic }));
               if (result.status !== 'rate-limited') break;
               // The server explicitly rejected this attempt before consuming the code.
               // Retain the claim while retrying, but do not strand it on cancellation.
@@ -90,7 +90,7 @@ export function createPlanetAutoRedeemRunner(profiles: Profiles, transport: Hoyo
             if (!result) { await claim.release(); continue; }
             if (result.status === 'rate-limited') await claim.release();
             else await claim.finish(result.status);
-            lines.push(t('redeem.result', { id: profileId, code: entry.code, status: redeemResultText[result.status] }));
+            if (result.status !== 'unknown') lines.push(t('redeem.result', { id: profileId, code: entry.code, status: redeemResultText[result.status] }));
             if (result.status === 'unknown' || result.status === 'blocked' || result.status === 'rate-limited') {
               blocked.set(key, { revision: account.revision, until: now() + 30 * 60_000 });
               break;

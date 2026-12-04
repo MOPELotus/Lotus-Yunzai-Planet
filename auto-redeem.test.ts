@@ -41,7 +41,7 @@ test('disabling enrollment during lookup prevents a write',()=>fixture(async({pr
 test('unknown result stops remaining codes and future scans retain the reservation',()=>fixture(async({profiles,journal})=>{
  let writes=0,replies=0;
  const runner=createPlanetAutoRedeemRunner(profiles,async(url)=>{if(url.hostname==='hyg-sdk-s.mihoyo.com'){writes++;throw Error('reset after send');}return Response.json({retcode:0,data:{list:[role]}});},{journal,wait:async()=>{},signal:new AbortController().signal,codes,notify:async()=>{replies++;}});
- await runner.run();await runner.run();expect(writes).toBe(1);expect(replies).toBe(1);
+ await runner.run();await runner.run();expect(writes).toBe(1);expect(replies).toBe(0);
  expect(await createManualRedeemLedger(journal).claim('123','planet',{uid:role.game_uid,region:role.region},'CODE_ONE')).toBeUndefined();
 }));
 test('known manual submission is skipped and expired-between-codes entries never submit',()=>fixture(async({profiles,journal})=>{
