@@ -1,0 +1,86 @@
+import { expect, test } from 'bun:test';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { createProfileStore } from '@lotus-yunzai/account';
+import { createPlanetAutoRedeemRunner } from './auto-redeem.ts';
+import { getDefaultCaptchaSolver, setDefaultCaptchaSolver } from '../../packages/hoyo-client/captcha.ts';
+import { createManualRedeemLedger } from '../../lib/redeem-code-runner.ts';
+const role = { game_uid: '100000042', region: 'prod_gf_cn', game_biz: 'hyg_cn', is_chosen: true, nickname: 'fixture', level: '1' };
+const codes = () => [{code:'CODE_ONE',source:'https://www.miyoushe.com/planet/article/1'}, {code:'CODE_TWO',source:'https://www.miyoushe.com/planet/article/1'}];
+async function fixture(run: (env: { profiles: Parameters<typeof createPlanetAutoRedeemRunner>[0]; journal: string; setEnabled: (on:boolean)=>void; }) => Promise<void>) {
+ const root=await mkdtemp(join(tmpdir(),'planet-auto-redeem-')),directory=join(root,'users');await mkdir(directory);
+ await Bun.write(join(directory,'42.yaml'),Bun.YAML.stringify({user:{qq:'42'},profile:{id:1},account:{ltuid:'123',stuid:'123',stoken:'fixture',stoken_cookie:'stuid=123; stoken=fixture',cookie:'account_id=123; ltuid=123; cookie_token=fixture'}}));
+ const store=createProfileStore(directory);let enabled=true;
+ const profiles={accountContext:store.accountContext,async planetRedeemSettings(qq:string,id:number){return {enabled,loggedIn:true,revision:(await store.accountContext(qq,id)).revision,notify:{enabled:true,prefer:'private' as const,fallbackGroups:[]}};},async listPlanetRedeemProfiles(){return [{qq:'42',profileId:1}];}};
+ try {await run({profiles,journal:join(root,'planet/redeem-ledger.json'),setEnabled:on=>{enabled=on;}});} finally {await rm(root,{recursive:true,force:true});}
+}
+test('planet automatic redemption filters expiry, uses CN role and browser UA, aggregates once and shares manual ledger',()=>fixture(async({profiles,journal})=>{
+ let writes=0;const replies:string[]=[];
+ const runner=createPlanetAutoRedeemRunner(profiles,async(url,init)=>{
+  if(url.hostname==='hyg-sdk-s.mihoyo.com'){
+   writes++;expect(url.searchParams.get('uid')).toBe(role.game_uid);expect(url.searchParams.get('game_biz')).toBe('hyg_cn');
+   expect(new Headers(init.headers).get('User-Agent')).toContain('Mozilla/5.0');return Response.json({retcode:0,data:{}});
+  }
+  return Response.json({retcode:0,data:{list:[role]}});
+ },{journal,signal:new AbortController().signal,now:()=>100,codes:()=>[...codes(),{code:'EXPIRED',expiresAt:99,source:'official'},{code:'BAD CODE',source:'official'}],notify:async(_p,text,_signal,verify)=>{await verify();replies.push(text);}});
+ await Promise.all([runner.run(),runner.run()]);await runner.run();
+ expect(writes).toBe(2);expect(replies).toHaveLength(1);expect(replies[0]).toContain('CODE_ONE');expect(replies[0]).toContain('CODE_TWO');
+ expect(await createManualRedeemLedger(journal).claim('123','planet',{uid:role.game_uid,region:role.region},'code_one')).toBeUndefined();
+}));
+test('ambiguous and overseas roles cannot redeem',()=>fixture(async({profiles,journal})=>{
+ for(const list of [[role,{...role,game_uid:'100000043'}],[{...role,game_biz:'hyg_global',region:'prod_gf_us'}]]){
+  let writes=0;const runner=createPlanetAutoRedeemRunner(profiles,async(url)=>{if(url.hostname==='hyg-sdk-s.mihoyo.com')writes++;return Response.json({retcode:0,data:{list}});},{journal,signal:new AbortController().signal,codes,notify:async()=>{throw Error('no receipt expected');}});
+  await runner.run();expect(writes).toBe(0);
+ }
+}));
+test('disabling enrollment during lookup prevents a write',()=>fixture(async({profiles,journal,setEnabled})=>{
+ let writes=0;const runner=createPlanetAutoRedeemRunner(profiles,async(url)=>{if(url.hostname==='hyg-sdk-s.mihoyo.com')writes++;setEnabled(false);return Response.json({retcode:0,data:{list:[role]}});},{journal,signal:new AbortController().signal,codes,notify:async()=>{throw Error('no receipt expected');}});
+ await runner.run();expect(writes).toBe(0);
+}));
+test('unknown result stops remaining codes and future scans retain the reservation',()=>fixture(async({profiles,journal})=>{
+ let writes=0,replies=0;
+ const runner=createPlanetAutoRedeemRunner(profiles,async(url)=>{if(url.hostname==='hyg-sdk-s.mihoyo.com'){writes++;throw Error('reset after send');}return Response.json({retcode:0,data:{list:[role]}});},{journal,signal:new AbortController().signal,codes,notify:async()=>{replies++;}});
+ await runner.run();await runner.run();expect(writes).toBe(1);expect(replies).toBe(1);
+ expect(await createManualRedeemLedger(journal).claim('123','planet',{uid:role.game_uid,region:role.region},'CODE_ONE')).toBeUndefined();
+}));
+test('known manual submission is skipped and expired-between-codes entries never submit',()=>fixture(async({profiles,journal})=>{
+ const existing=await createManualRedeemLedger(journal).claim('123','planet',{uid:role.game_uid,region:role.region},'CODE_ONE');await existing!.finish();
+ let now=100,writes=0;
+ const runner=createPlanetAutoRedeemRunner(profiles,async(url)=>{if(url.hostname==='hyg-sdk-s.mihoyo.com'){writes++;now=102;return Response.json({retcode:-2017,data:{}});}return Response.json({retcode:0,data:{list:[role]}});},{journal,signal:new AbortController().signal,now:()=>now,codes:()=>[...codes(),{code:'ENDING',expiresAt:101,source:'official'}],notify:async()=>{}});
+ await runner.run();expect(writes).toBe(1);
+}));
+test('aborted lifecycle never queries profiles or transport',()=>fixture(async({profiles,journal})=>{
+ const controller=new AbortController();controller.abort();let calls=0;
+ const runner=createPlanetAutoRedeemRunner({...profiles,async listPlanetRedeemProfiles(){calls++;return [];}},async()=>{calls++;throw Error('unreachable');},{journal,signal:controller.signal,codes,notify:async()=>{calls++;}});
+ await runner.run();expect(calls).toBe(0);
+}));
+test('unknown code is not repeated but remaining/new codes proceed after bounded backoff',()=>fixture(async({profiles,journal})=>{
+ let now=100;const submitted:string[]=[];
+ const runner=createPlanetAutoRedeemRunner(profiles,async(url)=>{
+  if(url.hostname==='hyg-sdk-s.mihoyo.com'){const code=url.searchParams.get('cdkey')!;submitted.push(code);if(code==='CODE_ONE')throw Error('lost response');return Response.json({retcode:0,data:{}});}
+  return Response.json({retcode:0,data:{list:[role]}});
+ },{journal,signal:new AbortController().signal,now:()=>now,codes,notify:async()=>{}});
+ await runner.run();await runner.run();expect(submitted).toEqual(['CODE_ONE']);
+ now+=30*60_000;await runner.run();expect(submitted).toEqual(['CODE_ONE','CODE_TWO']);
+}));
+test('risk response stops the scan without attempting verification endpoints or human captcha',()=>fixture(async({profiles,journal})=>{
+ const requests:string[]=[];let replies=0,captchaCalls=0;
+ const previous=getDefaultCaptchaSolver();setDefaultCaptchaSolver({async run(){captchaCalls++;throw Error('background captcha must not be invoked');}});
+ const runner=createPlanetAutoRedeemRunner(profiles,async(url)=>{
+  requests.push(url.pathname);
+  if(url.hostname==='hyg-sdk-s.mihoyo.com')return Response.json({retcode:1034,message:'captcha required',data:{gt:'fixture',challenge:'fixture'}});
+  if(url.pathname==='/binding/api/getUserGameRolesByCookie')return Response.json({retcode:0,data:{list:[role]}});
+  throw Error('unexpected verification endpoint');
+ },{journal,signal:new AbortController().signal,codes,notify:async()=>{replies++;}});
+ try {await runner.run();await runner.run();}finally{setDefaultCaptchaSolver(previous);}
+ expect(captchaCalls).toBe(0);
+ expect(requests).toEqual(['/binding/api/getUserGameRolesByCookie','/common/apicdkey/api/webExchangeCdkey']);expect(replies).toBe(1);
+}));
+
+test('revision change during role lookup prevents redeeming another profile state',()=>fixture(async({profiles,journal})=>{
+ let changed=false,writes=0;
+ const guarded={...profiles,async accountContext(qq:string,id:number){const original=await profiles.accountContext(qq,id);return {...original,revision:changed?'changed-revision':original.revision};}};
+ const runner=createPlanetAutoRedeemRunner(guarded,async(url)=>{if(url.hostname==='hyg-sdk-s.mihoyo.com')writes++;changed=true;return Response.json({retcode:0,data:{list:[role]}});},{journal,signal:new AbortController().signal,codes,notify:async()=>{throw Error('no receipt expected');}});
+ await runner.run();expect(writes).toBe(0);
+}));

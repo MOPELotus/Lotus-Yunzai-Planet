@@ -76,3 +76,9 @@ bun start
 - 社区接口：星光小站 `https://xbgd.sanha2333.cn/api`
 - 公测兑换码公告：[米游社公告 79270201](https://www.miyoushe.com/planet/article/79270201)、[截止时间说明 79269582](https://www.miyoushe.com/planet/article/79269582)
 - 详细采用范围与许可说明见 [SOURCES.md](./SOURCES.md) 与 [SOURCES.json](./SOURCES.json)。
+
+### 自动兑换说明
+
+星布谷地自动兑换依赖现有自动兑换总开关 `auto_redeem.enable`，并由私有档案配置 `auto_redeem.planet: true` 控制启用。系统每 5 分钟在定时任务中扫描并执行有效兑换码，与手动兑换共用去重账本，已被风控的档案将自动停止当次扫描。
+用户亦可随时通过发送 `&兑换码使用 CODE` 手动进行兑换。
+若需关闭兑换功能，请将 `auto_redeem.enable` 或 `auto_redeem.planet` 设为 `false`。
