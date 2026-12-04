@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import type { createProfileStore } from '@lotus-yunzai/account';
 import { createHoyoClient } from '@lotus-yunzai/hoyo-client';
 import { isRedeemCode, previewRedeemIdentity, submitPreviewCode } from '@lotus-yunzai/hoyo-client/redeem-submit';
@@ -17,10 +18,12 @@ export function createPlanetAutoRedeemRunner(profiles: Profiles, transport: Hoyo
   readonly signal: AbortSignal;
   readonly codes?: () => readonly Code[];
   readonly now?: () => number;
+  readonly wait?: (milliseconds: number, signal: AbortSignal) => Promise<void>;
   readonly notify: (profile: Profile, reply: string, signal: AbortSignal, verify: () => Promise<void>) => Promise<unknown>;
 }) {
   const ledger = createManualRedeemLedger(options.journal), client = createHoyoClient(transport);
   const blocked = new Map<string, { revision: string; until: number }>(), now = options.now ?? Date.now;
+  const wait = options.wait ?? ((milliseconds: number, signal: AbortSignal) => delay(milliseconds, undefined, { signal }));
   let running: Promise<void> | undefined;
   function available(entry: Code) {
     return isRedeemCode(entry.code) && Boolean(entry.source) &&
@@ -55,6 +58,7 @@ export function createPlanetAutoRedeemRunner(profiles: Profiles, transport: Hoyo
         const chosen = bound.filter(role => role.chosen), choices = chosen.length ? chosen : bound;
         if (choices.length !== 1) continue;
         const role = choices[0]!, lines: string[] = [];
+        let lastSubmissionAt: number | undefined;
         await verify();
         for (const entry of codes) {
           if (!available(entry)) continue;
@@ -63,17 +67,31 @@ export function createPlanetAutoRedeemRunner(profiles: Profiles, transport: Hoyo
           if (!claim) continue;
           let possiblySent = false;
           try {
-            const result = await submitPreviewCode(account, 'planet', role, entry.code, (url, init) => {
-              const headers = new Headers(init.headers);
-              headers.set('User-Agent', 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36');
-              possiblySent = true;
-              return transport(url, { ...init, headers });
-            }, signal, verify);
-            // Keep terminal outcomes and uncertain submissions in the shared ledger.
-            // A later scan must not repeat a request merely because its reply was lost.
-            await claim.finish();
+            let result: Awaited<ReturnType<typeof submitPreviewCode>> | undefined;
+            for (let attempt = 0; attempt < 3; attempt++) {
+              if (lastSubmissionAt !== undefined) {
+                const remaining = Math.max(0, 6_000 - (now() - lastSubmissionAt));
+                if (remaining) await wait(remaining, signal);
+              }
+              await verify();
+              if (!available(entry)) break;
+              result = await submitPreviewCode(account, 'planet', role, entry.code, (url, init) => {
+                const headers = new Headers(init.headers);
+                headers.set('User-Agent', 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36');
+                possiblySent = true;
+                lastSubmissionAt = now();
+                return transport(url, { ...init, headers });
+              }, signal, verify);
+              if (result.status !== 'rate-limited') break;
+              // The server explicitly rejected this attempt before consuming the code.
+              // Retain the claim while retrying, but do not strand it on cancellation.
+              possiblySent = false;
+            }
+            if (!result) { await claim.release(); continue; }
+            if (result.status === 'rate-limited') await claim.release();
+            else await claim.finish(result.status);
             lines.push(t('redeem.result', { id: profileId, code: entry.code, status: redeemResultText[result.status] }));
-            if (result.status === 'unknown' || result.status === 'blocked') {
+            if (result.status === 'unknown' || result.status === 'blocked' || result.status === 'rate-limited') {
               blocked.set(key, { revision: account.revision, until: now() + 30 * 60_000 });
               break;
             }

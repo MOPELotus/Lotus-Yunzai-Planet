@@ -4,6 +4,7 @@ const $t = createTextTranslator("planet", messageCatalog.messages);
 export const planetLaunchCodes: readonly { readonly code: string; readonly expiresAt?: number; readonly source: string }[] = [
   { code: 'XBGD1204', expiresAt: Date.parse('2027-01-03T10:00:00+08:00'), source: 'https://www.miyoushe.com/planet/article/79269582' },
   ...['XBGD1204CC', 'XBGDbzYY', 'XBGDtapHP', 'XBGDhykbFX', 'XBGD4399ICON'].map(code => ({ code, source: 'https://www.miyoushe.com/planet/article/79884348' })),
+  { code: 'XBGDmysGZ', source: 'https://www.miyoushe.com/planet/article/79969394' },
 ];
 
 export function planetLaunchMessages(now: number) {

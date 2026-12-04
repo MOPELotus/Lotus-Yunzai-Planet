@@ -44,3 +44,11 @@ test('profile changed during role lookup never reaches the redemption write',()=
  });
  await redeem('#星布谷地兑换 CODE',context);expect(writes).toBe(0);
 }));
+test('manual explicit cooldown releases the claim, gives an accurate prompt and does not retry automatically',()=>fixture(async(directory)=>{
+ let writes=0;const redeem=createPlanetRedeemCommand(directory,new AbortController().signal,async(url)=>{
+ if(url.hostname==='hyg-sdk-s.mihoyo.com'){writes++;return Response.json({retcode:writes===1?-2016:0});}
+ return Response.json({retcode:0,data:{list:[role]}});
+ });
+ expect(await redeem('#星布谷地兑换 MANUAL_COLD',context)).toContain('兑换冷却');expect(writes).toBe(1);
+ expect(await redeem('#星布谷地兑换 MANUAL_COLD',context)).toContain('成功');expect(writes).toBe(2);
+}));

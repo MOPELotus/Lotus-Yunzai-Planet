@@ -46,8 +46,8 @@ export function createPlanetRedeemCommand(directory: string | undefined, lifecyc
         headers.set('User-Agent', 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36');
         return transport(url, { ...init, headers });
       }, signal, async () => { await verify(); possiblySent = true; });
-      if (['blocked', 'invalid', 'expired'].includes(result.status)) await claim.release();
-      else await claim.finish();
+      if (['blocked', 'rate-limited', 'invalid', 'expired'].includes(result.status)) await claim.release();
+      else await claim.finish(result.status);
       await verify();
       return t('redeem.result', {id,code,status:redeemResultText[result.status]});
     } catch (error) {

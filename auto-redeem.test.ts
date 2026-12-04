@@ -23,36 +23,36 @@ test('planet automatic redemption filters expiry, uses CN role and browser UA, a
    expect(new Headers(init.headers).get('User-Agent')).toContain('Mozilla/5.0');return Response.json({retcode:0,data:{}});
   }
   return Response.json({retcode:0,data:{list:[role]}});
- },{journal,signal:new AbortController().signal,now:()=>100,codes:()=>[...codes(),{code:'EXPIRED',expiresAt:99,source:'official'},{code:'BAD CODE',source:'official'}],notify:async(_p,text,_signal,verify)=>{await verify();replies.push(text);}});
+ },{journal,wait:async()=>{},signal:new AbortController().signal,now:()=>100,codes:()=>[...codes(),{code:'EXPIRED',expiresAt:99,source:'official'},{code:'BAD CODE',source:'official'}],notify:async(_p,text,_signal,verify)=>{await verify();replies.push(text);}});
  await Promise.all([runner.run(),runner.run()]);await runner.run();
  expect(writes).toBe(2);expect(replies).toHaveLength(1);expect(replies[0]).toContain('CODE_ONE');expect(replies[0]).toContain('CODE_TWO');
  expect(await createManualRedeemLedger(journal).claim('123','planet',{uid:role.game_uid,region:role.region},'code_one')).toBeUndefined();
 }));
 test('ambiguous and overseas roles cannot redeem',()=>fixture(async({profiles,journal})=>{
  for(const list of [[role,{...role,game_uid:'100000043'}],[{...role,game_biz:'hyg_global',region:'prod_gf_us'}]]){
-  let writes=0;const runner=createPlanetAutoRedeemRunner(profiles,async(url)=>{if(url.hostname==='hyg-sdk-s.mihoyo.com')writes++;return Response.json({retcode:0,data:{list}});},{journal,signal:new AbortController().signal,codes,notify:async()=>{throw Error('no receipt expected');}});
+  let writes=0;const runner=createPlanetAutoRedeemRunner(profiles,async(url)=>{if(url.hostname==='hyg-sdk-s.mihoyo.com')writes++;return Response.json({retcode:0,data:{list}});},{journal,wait:async()=>{},signal:new AbortController().signal,codes,notify:async()=>{throw Error('no receipt expected');}});
   await runner.run();expect(writes).toBe(0);
  }
 }));
 test('disabling enrollment during lookup prevents a write',()=>fixture(async({profiles,journal,setEnabled})=>{
- let writes=0;const runner=createPlanetAutoRedeemRunner(profiles,async(url)=>{if(url.hostname==='hyg-sdk-s.mihoyo.com')writes++;setEnabled(false);return Response.json({retcode:0,data:{list:[role]}});},{journal,signal:new AbortController().signal,codes,notify:async()=>{throw Error('no receipt expected');}});
+ let writes=0;const runner=createPlanetAutoRedeemRunner(profiles,async(url)=>{if(url.hostname==='hyg-sdk-s.mihoyo.com')writes++;setEnabled(false);return Response.json({retcode:0,data:{list:[role]}});},{journal,wait:async()=>{},signal:new AbortController().signal,codes,notify:async()=>{throw Error('no receipt expected');}});
  await runner.run();expect(writes).toBe(0);
 }));
 test('unknown result stops remaining codes and future scans retain the reservation',()=>fixture(async({profiles,journal})=>{
  let writes=0,replies=0;
- const runner=createPlanetAutoRedeemRunner(profiles,async(url)=>{if(url.hostname==='hyg-sdk-s.mihoyo.com'){writes++;throw Error('reset after send');}return Response.json({retcode:0,data:{list:[role]}});},{journal,signal:new AbortController().signal,codes,notify:async()=>{replies++;}});
+ const runner=createPlanetAutoRedeemRunner(profiles,async(url)=>{if(url.hostname==='hyg-sdk-s.mihoyo.com'){writes++;throw Error('reset after send');}return Response.json({retcode:0,data:{list:[role]}});},{journal,wait:async()=>{},signal:new AbortController().signal,codes,notify:async()=>{replies++;}});
  await runner.run();await runner.run();expect(writes).toBe(1);expect(replies).toBe(1);
  expect(await createManualRedeemLedger(journal).claim('123','planet',{uid:role.game_uid,region:role.region},'CODE_ONE')).toBeUndefined();
 }));
 test('known manual submission is skipped and expired-between-codes entries never submit',()=>fixture(async({profiles,journal})=>{
  const existing=await createManualRedeemLedger(journal).claim('123','planet',{uid:role.game_uid,region:role.region},'CODE_ONE');await existing!.finish();
  let now=100,writes=0;
- const runner=createPlanetAutoRedeemRunner(profiles,async(url)=>{if(url.hostname==='hyg-sdk-s.mihoyo.com'){writes++;now=102;return Response.json({retcode:-2017,data:{}});}return Response.json({retcode:0,data:{list:[role]}});},{journal,signal:new AbortController().signal,now:()=>now,codes:()=>[...codes(),{code:'ENDING',expiresAt:101,source:'official'}],notify:async()=>{}});
+ const runner=createPlanetAutoRedeemRunner(profiles,async(url)=>{if(url.hostname==='hyg-sdk-s.mihoyo.com'){writes++;now=102;return Response.json({retcode:-2017,data:{}});}return Response.json({retcode:0,data:{list:[role]}});},{journal,wait:async()=>{},signal:new AbortController().signal,now:()=>now,codes:()=>[...codes(),{code:'ENDING',expiresAt:101,source:'official'}],notify:async()=>{}});
  await runner.run();expect(writes).toBe(1);
 }));
 test('aborted lifecycle never queries profiles or transport',()=>fixture(async({profiles,journal})=>{
  const controller=new AbortController();controller.abort();let calls=0;
- const runner=createPlanetAutoRedeemRunner({...profiles,async listPlanetRedeemProfiles(){calls++;return [];}},async()=>{calls++;throw Error('unreachable');},{journal,signal:controller.signal,codes,notify:async()=>{calls++;}});
+ const runner=createPlanetAutoRedeemRunner({...profiles,async listPlanetRedeemProfiles(){calls++;return [];}},async()=>{calls++;throw Error('unreachable');},{journal,wait:async()=>{},signal:controller.signal,codes,notify:async()=>{calls++;}});
  await runner.run();expect(calls).toBe(0);
 }));
 test('unknown code is not repeated but remaining/new codes proceed after bounded backoff',()=>fixture(async({profiles,journal})=>{
@@ -60,7 +60,7 @@ test('unknown code is not repeated but remaining/new codes proceed after bounded
  const runner=createPlanetAutoRedeemRunner(profiles,async(url)=>{
   if(url.hostname==='hyg-sdk-s.mihoyo.com'){const code=url.searchParams.get('cdkey')!;submitted.push(code);if(code==='CODE_ONE')throw Error('lost response');return Response.json({retcode:0,data:{}});}
   return Response.json({retcode:0,data:{list:[role]}});
- },{journal,signal:new AbortController().signal,now:()=>now,codes,notify:async()=>{}});
+ },{journal,wait:async()=>{},signal:new AbortController().signal,now:()=>now,codes,notify:async()=>{}});
  await runner.run();await runner.run();expect(submitted).toEqual(['CODE_ONE']);
  now+=30*60_000;await runner.run();expect(submitted).toEqual(['CODE_ONE','CODE_TWO']);
 }));
@@ -72,7 +72,7 @@ test('risk response stops the scan without attempting verification endpoints or 
   if(url.hostname==='hyg-sdk-s.mihoyo.com')return Response.json({retcode:1034,message:'captcha required',data:{gt:'fixture',challenge:'fixture'}});
   if(url.pathname==='/binding/api/getUserGameRolesByCookie')return Response.json({retcode:0,data:{list:[role]}});
   throw Error('unexpected verification endpoint');
- },{journal,signal:new AbortController().signal,codes,notify:async()=>{replies++;}});
+ },{journal,wait:async()=>{},signal:new AbortController().signal,codes,notify:async()=>{replies++;}});
  try {await runner.run();await runner.run();}finally{setDefaultCaptchaSolver(previous);}
  expect(captchaCalls).toBe(0);
  expect(requests).toEqual(['/binding/api/getUserGameRolesByCookie','/common/apicdkey/api/webExchangeCdkey']);expect(replies).toBe(1);
@@ -81,6 +81,38 @@ test('risk response stops the scan without attempting verification endpoints or 
 test('revision change during role lookup prevents redeeming another profile state',()=>fixture(async({profiles,journal})=>{
  let changed=false,writes=0;
  const guarded={...profiles,async accountContext(qq:string,id:number){const original=await profiles.accountContext(qq,id);return {...original,revision:changed?'changed-revision':original.revision};}};
- const runner=createPlanetAutoRedeemRunner(guarded,async(url)=>{if(url.hostname==='hyg-sdk-s.mihoyo.com')writes++;changed=true;return Response.json({retcode:0,data:{list:[role]}});},{journal,signal:new AbortController().signal,codes,notify:async()=>{throw Error('no receipt expected');}});
+ const runner=createPlanetAutoRedeemRunner(guarded,async(url)=>{if(url.hostname==='hyg-sdk-s.mihoyo.com')writes++;changed=true;return Response.json({retcode:0,data:{list:[role]}});},{journal,wait:async()=>{},signal:new AbortController().signal,codes,notify:async()=>{throw Error('no receipt expected');}});
  await runner.run();expect(writes).toBe(0);
+}));
+test('planet cooldown retries same code at six-second intervals and spaces subsequent codes',()=>fixture(async({profiles,journal})=>{
+ let now=100,firstAttempts=0;const submissions:{code:string;at:number}[]=[],waits:number[]=[];
+ const runner=createPlanetAutoRedeemRunner(profiles,async(url)=>{
+  if(url.hostname==='hyg-sdk-s.mihoyo.com'){
+   const code=url.searchParams.get('cdkey')!;submissions.push({code,at:now});
+   if(code==='CODE_ONE'&&firstAttempts++<1)return Response.json({retcode:-2016,message:'兑换冷却中，请5秒后再试',data:{}});
+   return Response.json({retcode:0,data:{}});
+  }
+  return Response.json({retcode:0,data:{list:[role]}});
+ },{journal,signal:new AbortController().signal,now:()=>now,codes,wait:async(ms,signal)=>{signal.throwIfAborted();waits.push(ms);now+=ms;},notify:async()=>{}});
+ await runner.run();
+ expect(submissions).toEqual([{code:'CODE_ONE',at:100},{code:'CODE_ONE',at:6100},{code:'CODE_TWO',at:12100}]);expect(waits).toEqual([6000,6000]);
+ await runner.run();expect(submissions).toHaveLength(3);
+}));
+test('three cooldown rejections release reservation, stop scan and allow retry after finite backoff',()=>fixture(async({profiles,journal})=>{
+ let now=100,cooling=true;const submissions:string[]=[];
+ const runner=createPlanetAutoRedeemRunner(profiles,async(url)=>{
+  if(url.hostname==='hyg-sdk-s.mihoyo.com'){submissions.push(url.searchParams.get('cdkey')!);return Response.json({retcode:cooling?-2016:0,message:cooling?'兑换冷却中，请5秒后再试':'OK',data:{}});}
+  return Response.json({retcode:0,data:{list:[role]}});
+ },{journal,signal:new AbortController().signal,now:()=>now,codes,wait:async(ms)=>{now+=ms;},notify:async()=>{}});
+ await runner.run();await runner.run();expect(submissions).toEqual(['CODE_ONE','CODE_ONE','CODE_ONE']);
+ const reservation=await createManualRedeemLedger(journal).claim('123','planet',{uid:role.game_uid,region:role.region},'CODE_ONE');expect(reservation).toBeDefined();await reservation!.release();
+ now+=30*60_000;cooling=false;await runner.run();expect(submissions).toEqual(['CODE_ONE','CODE_ONE','CODE_ONE','CODE_ONE','CODE_TWO']);
+}));
+test('unknown response is never internally retried even with retry-capable cooldown handling',()=>fixture(async({profiles,journal})=>{
+ let attempts=0,waits=0;
+ const runner=createPlanetAutoRedeemRunner(profiles,async(url)=>{
+  if(url.hostname==='hyg-sdk-s.mihoyo.com'){attempts++;return Response.json({retcode:-99999});}
+  return Response.json({retcode:0,data:{list:[role]}});
+ },{journal,signal:new AbortController().signal,codes,wait:async()=>{waits++;},notify:async()=>{}});
+ await runner.run();expect(attempts).toBe(1);expect(waits).toBe(0);
 }));

@@ -2358,7 +2358,13 @@
     "region": "prod_gf_cn",
     "localPaths": [
       "redeem-command.ts",
+      "auto-redeem.ts",
       "launch-code.ts"
+    ],
+    "codeSources": [
+      "https://www.miyoushe.com/planet/article/79269582",
+      "https://www.miyoushe.com/planet/article/79884348",
+      "https://www.miyoushe.com/planet/article/79969394"
     ]
   }
 }
