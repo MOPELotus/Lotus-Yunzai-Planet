@@ -116,3 +116,25 @@ test('unknown response is never internally retried even with retry-capable coold
  },{journal,signal:new AbortController().signal,codes,wait:async()=>{waits++;},notify:async()=>{}});
  await runner.run();expect(attempts).toBe(1);expect(waits).toBe(0);
 }));
+
+test('a profile without a Planet role is retried after creating one and never pre-consumes codes',()=>fixture(async({profiles,journal})=>{
+ let created=false,writes=0;
+ const runner=createPlanetAutoRedeemRunner(profiles,async(url)=>{
+  if(url.hostname==='hyg-sdk-s.mihoyo.com'){writes++;return Response.json({retcode:0,data:{}});}
+  return Response.json({retcode:0,data:{list:created?[role]:[]}});
+ },{journal,signal:new AbortController().signal,wait:async()=>{},codes:()=>[codes()[0]!],notify:async()=>{}});
+ await runner.run();expect(writes).toBe(0);created=true;await runner.run();await runner.run();expect(writes).toBe(1);
+}));
+
+test('launch codes use their own expiry and unknown deadlines do not inherit a later preview date',()=>fixture(async({profiles,journal})=>{
+ const submitted:string[]=[],now=Date.parse('2027-03-01T00:00:00Z');
+ const runner=createPlanetAutoRedeemRunner(profiles,async(url)=>{
+  if(url.hostname==='hyg-sdk-s.mihoyo.com'){const code=url.searchParams.get('cdkey')!;submitted.push(code);return Response.json({retcode:code==='SERVER_EXPIRED'?-2001:0,data:{}});}
+  return Response.json({retcode:0,data:{list:[role]}});
+ },{journal,signal:new AbortController().signal,wait:async()=>{},now:()=>now,codes:()=>[
+  {code:'DATED_LAUNCH',expiresAt:Date.parse('2027-01-03T02:00:00Z'),source:'official'},
+  {code:'SERVER_EXPIRED',source:'official'},
+  {code:'STILL_VALID',source:'official'},
+ ],notify:async()=>{}});
+ await runner.run();await runner.run();expect(submitted).toEqual(['SERVER_EXPIRED','STILL_VALID']);
+}));
