@@ -2318,5 +2318,11 @@
     "communityReads": "live-read-only",
     "communityWrites": "fixtures-only",
     "record": "live-read-and-physical-gpu"
+  },
+  "dataVersion": {
+    "stage": null,
+    "gameVersion": null,
+    "evidence": "unverified",
+    "repositoryDateIsNotDataVersion": true
   }
 }
