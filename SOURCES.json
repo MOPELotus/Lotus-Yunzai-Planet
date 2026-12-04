@@ -26,7 +26,7 @@
       ],
       "localSha256": {
         "catalog.ts": "e35011e2e23071e5d8e329bf03ce8bc72fde3b50eef35f888c3d81c236c7e9b0",
-        "catalog-card.ts": "4bc6173acecda77be87257ff2b65daa9c3f5d7e49c77dea8bb7d909736301ae5"
+        "catalog-card.ts": "0cd08a40923ac40c311d1facf49d1213cf933a4725f9f5869273e3dd3e8ce51f"
       }
     },
     {
@@ -76,7 +76,8 @@
     "localPaths": [
       "assets/data",
       "assets/images",
-      "assets/image-manifest.json"
+      "assets/image-manifest.json",
+      "assets/backgrounds"
     ],
     "maps": [
       {
@@ -2291,8 +2292,30 @@
       "assets/images/fffad5b6f92a7f3dfde74c3b454dbc560b25546489071359b913d4d32b3cdbfb.webp": "c84406533d0541a61179f32aba608e07ac32327f66379d12f767dcc609178eb3",
       "assets/maps/H83.png": "bf3fe6967b16318774387f6e474e21fede261701eba13b465923399f28b265a7",
       "assets/maps/H84.png": "33cfc503826095e4ecc79870c8b6aebf41739152700eff485b1dfd6a95d20200",
-      "assets/maps/T31.png": "495896762c82df9a2d926b2d9e7c1e1584887e5c9ab508c3a7498abbe3c4be36"
-    }
+      "assets/maps/T31.png": "495896762c82df9a2d926b2d9e7c1e1584887e5c9ab508c3a7498abbe3c4be36",
+      "assets/backgrounds/planet-banner.png": "e87ae36da122e1eb11a749ba32c4970ee8b5672b263bd1ee71a47b996ea45666"
+    },
+    "backgrounds": [
+      {
+        "sourceRepository": "https://github.com/Petitopia/Planet-Plugin",
+        "sourceCommit": "57cc3c345f3f3b0296ebd9cbd9870e0113ab79d1",
+        "sourcePath": "resources/common/images/banner.png",
+        "sourceUrl": "https://github.com/Petitopia/Planet-Plugin/blob/57cc3c345f3f3b0296ebd9cbd9870e0113ab79d1/resources/common/images/banner.png",
+        "sourceBlob": "35094c61f7cb650a19c1314ad4cec190f5255bb9",
+        "localPath": "assets/backgrounds/planet-banner.png",
+        "sha256": "e87ae36da122e1eb11a749ba32c4970ee8b5672b263bd1ee71a47b996ea45666",
+        "bytes": 532527,
+        "licenseEvidence": {
+          "codeLicense": "AGPL-3.0",
+          "artworkClaim": "Upstream README.md resource-cache section identifies resources/common/images as official publicly distributed Petit Planet backgrounds and character badges; no separate artwork license is asserted here.",
+          "evidenceUrl": "https://github.com/Petitopia/Planet-Plugin/blob/57cc3c345f3f3b0296ebd9cbd9870e0113ab79d1/README.md#资源缓存管理"
+        },
+        "adoptedUse": [
+          "catalog-card.ts cover background",
+          "full-frame background replay into custom footer"
+        ]
+      }
+    ]
   },
   "independent": [
     "record-api.ts",

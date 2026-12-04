@@ -33,6 +33,7 @@ export async function renderPlanetCard(record: PlanetRecord, kind: string | unde
   const theme = await readPanelTheme(nativeGenshinResourcesDirectory(), '');
   return renderPersonalOverview(model, theme, mode, {
     logoText: $t('lib.planet.game'), sectionTitle: $t(kind === '居民' ? 'lib.planet.residentLabel' : 'lib.planet.collectionLabel'),
+    brandGame: '星布谷地',
     footerBrand: `Lotus-Yunzai · ${$t('lib.planet.game')}`, badge, portraits, portraitFit: 'contain', nameLabels: true,
     meta: [$t('lib.planet.planet', { name: record.planet }),
       [$t('lib.planet.galaxy', { name: record.galaxy }), $t('lib.planet.collection', record.codex)].join(' · ')],

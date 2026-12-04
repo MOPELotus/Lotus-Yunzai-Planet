@@ -12,6 +12,9 @@ const imagesRoot = fileURLToPath(new URL('./assets/images/', import.meta.url));
 const icons = manifest as Record<string, string>;
 const aliases: Record<string, string> = { '梦幻百香满溢杯': '梦幻百香溢满杯', '阳光波波蛋糕': '阳光菠菠蛋糕' };
 const width = 960, scale = 2;
+const backdropFile = fileURLToPath(new URL('./assets/backgrounds/planet-banner.png', import.meta.url));
+let backdrop: Promise<Image> | undefined;
+const loadBackdrop = () => backdrop ??= loadImage(backdropFile);
 function setText(ctx: Context, size: number, color = '#fff', bold = false) { ctx.font = `${bold ? 'bold ' : ''}${size}px ${builtinFontFallback}`; ctx.fillStyle = color; ctx.textBaseline = 'top'; }
 function wrap(ctx: Context, value: string, max: number): string[] { const lines: string[] = []; for (const part of value.split('\n')) {
     let current = '';
@@ -30,7 +33,14 @@ function imagePath(entry: Pick<CatalogEntry, 'name' | 'image'>) { const region =
 export function catalogArtworkPath(entry: Pick<CatalogEntry, 'name' | 'image'>) { return imagePath(entry); }
 async function artwork(entry: Pick<CatalogEntry, 'name' | 'image'>) { const path = imagePath(entry); return path ? loadImage(path).catch(() => undefined) : undefined; }
 function contain(ctx: Context, image: Image, x: number, y: number, size: number) { const factor = Math.min(size / image.width, size / image.height); ctx.drawImage(image, x + (size - image.width * factor) / 2, y + (size - image.height * factor) / 2, image.width * factor, image.height * factor); }
-function background(ctx: Context, height: number) { const gradient = ctx.createLinearGradient(0, 0, width, height); gradient.addColorStop(0, '#173e42'); gradient.addColorStop(1, '#0b1c33'); ctx.fillStyle = gradient; ctx.fillRect(0, 0, width, height); }
+function background(ctx: Context, height: number, image: Image) {
+    const ratio = Math.max(width / image.width, height / image.height);
+    const sourceWidth = width / ratio, sourceHeight = height / ratio;
+    ctx.drawImage(image, (image.width - sourceWidth) / 2, (image.height - sourceHeight) / 2,
+        sourceWidth, sourceHeight, 0, 0, width, height);
+    ctx.fillStyle = 'rgba(7, 16, 34, .45)';
+    ctx.fillRect(0, 0, width, height);
+}
 function header(ctx: Context, model: CatalogModel, page: number, pages: number) { setText(ctx, 32, '#e9d6aa', true); ctx.fillText(model.title, 32, 24, width - 64); setText(ctx, 15, '#bdd4cf'); ctx.fillText(model.source, 32, 70, width - 64); ctx.fillText(`${t('catalog.total', { count: model.entries.length })} · ${t('catalog.page', { page, pages })}`, 32, 96, width - 64); }
 interface DetailLine {
     readonly text: string;
@@ -46,6 +56,8 @@ function detailLines(entry: CatalogEntry, ctx: Context): DetailLine[] { const ro
 export async function renderCatalogCards(model: CatalogModel, signal: AbortSignal, mode: 'gpu' | 'cpu' | 'auto' = 'auto'): Promise<PngRender[]> {
     signal.throwIfAborted();
     prepareBuiltinFonts();
+    const backdropImage = await loadBackdrop();
+    signal.throwIfAborted();
     const detail = model.detailed;
     const pages: CatalogEntry[][] = [];
     for (let start = 0; start < model.entries.length; start += detail ? 4 : 30)
@@ -68,14 +80,14 @@ export async function renderCatalogCards(model: CatalogModel, signal: AbortSigna
         const height = detail ? 164 + blocks.reduce((sum, n) => sum + n + 12, 0) : 164 + rowHeights.reduce((a, b) => a + b, 0);
         output.push(await renderPng(width * scale, height * scale, context => {
             context.scale(scale, scale);
-            background(context, height);
+            background(context, height, backdropImage);
             header(context, model, page + 1, pages.length);
             let y = 136;
             for (let i = 0; i < entries.length; i++) {
                 const entry = entries[i]!, image = images[i];
                 if (detail) {
                     const h = blocks[i]!;
-                    context.fillStyle = 'rgba(0,0,0,.23)';
+                    context.fillStyle = 'rgba(6,14,28,.55)';
                     context.beginPath();
                     context.roundRect(24, y, width - 48, h, 16);
                     context.fill();
@@ -112,7 +124,7 @@ export async function renderCatalogCards(model: CatalogModel, signal: AbortSigna
                 }
                 else {
                     const col = i % 5, row = Math.floor(i / 5), x = 24 + col * 184, top = rowTops[row]!;
-                    context.fillStyle = 'rgba(0,0,0,.23)';
+                    context.fillStyle = 'rgba(6,14,28,.55)';
                     context.beginPath();
                     context.roundRect(x, top, 176, rowHeights[row]! - 8, 12);
                     context.fill();
@@ -130,7 +142,7 @@ export async function renderCatalogCards(model: CatalogModel, signal: AbortSigna
             context.textAlign = 'center';
             context.fillText(`Lotus-Yunzai · ${t('catalog.game')}`, width / 2, height - 26);
             context.textAlign = 'left';
-        }, mode, { renderScale: scale }));
+        }, mode, { renderScale: scale, brandGame: '星布谷地' }));
     }
     return output;
 }
