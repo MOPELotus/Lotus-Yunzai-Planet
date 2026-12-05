@@ -17,3 +17,12 @@ export function shopPage(rows: readonly CommunityRow[], argument: string, title:
   const total=entries.length,pages=Math.max(1,Math.ceil(total/4)),page=Math.min(pages,Math.max(1,Number.isSafeInteger(requested)?requested:1));
   return {title,source,detailed:true,entries:entries.slice((page-1)*4,page*4),pagination:{page,pages,total}};
 }
+export function vegetablePage(rows: readonly CommunityRow[], argument: string, title: string, source: string, codeLabel: string, priceLabel: string): CatalogModel {
+  const requested=Number(argument.match(/\d+$/u)?.[0]??1);
+  const value=(r:CommunityRow)=>Number(r.price??r.related_value);
+  const entries:CatalogEntry[]=rows.toSorted((a,b)=>(Number.isFinite(value(b))?value(b):-1)-(Number.isFinite(value(a))?value(a):-1)).map(r=>({
+    name:string(r.cropName??r.crop_name??r.title),fields:[[priceLabel,`${priceLabel} ${string(r.price??r.related_value)} · ${codeLabel} ${string(r.starCode??r.star_code)}`]]
+  }));
+  const total=entries.length,pages=Math.max(1,Math.ceil(total/30)),page=Math.min(pages,Math.max(1,Number.isSafeInteger(requested)?requested:1));
+  return {title,source,detailed:false,entries:entries.slice((page-1)*30,page*30),pagination:{page,pages,total}};
+}

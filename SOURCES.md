@@ -40,4 +40,10 @@
 - 谷地子模块：参考 Petitopia/Planet-Plugin@9ac4373c2dca506ba78c05c3f79901ec55b83176 增加 `#星布` 前缀兼容，并从官方B站公测PV https://www.bilibili.com/video/BV15Pkvz1Ejj (owner.mid=3546622923377024) 视频描述核实补充公测兑换码 MWDX1204
 
 
-该功能参考了 `Petitopia/Planet-Plugin`（固定提交 `cda81dc4228a7848a1d608412e0d83d26e552e18`）中 `dist/apps/shop.js` 的分组去重与仅首图分页语义，在本地通过 `shop-page.ts`、`community.ts`、`catalog-card.ts` 独立适配实现，并保留 AGPL-3.0 许可协议。当前仅适配上述商店浏览与分页逻辑，未引入该上游源的批量发布、按钮取消权限及旧 Redis 设备迁移等功能。
+该功能参考了 `Petitopia/Planet-Plugin`（固定提交 `cda81dc4228a7848a1d608412e0d83d26e552e18`）中 `dist/apps/shop.js` 的分组去重与仅首图分页语义，在本地通过 `shop-page.ts`、`community.ts`、`catalog-card.ts` 独立适配实现，并保留 AGPL-3.0 许可协议。
+
+
+- 菜价：新增/调整「菜价 图片 [页码]」，按价格降序排列、每页 30 条，仅发送指定页单张图片并复用现有 Skia 卡片渲染。
+- 商店：「商店 发布 商品1 商品2」支持空格分割与保序去重后逐项提交，单独回报每项成败且失败不阻断后续；检测到档案变更或流程中止时立即停止，严禁自动重试写入。
+- 组队：「组队 加入」放宽校验，仅需已登录谷地角色即可加入，不再强制要求星空码。
+- 说明：以上适配基于插件现有社区数据源与本地逻辑，非官方开放 API 功能。

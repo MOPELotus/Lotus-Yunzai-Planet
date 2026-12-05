@@ -77,3 +77,14 @@ test('shop routes default and detail pagination to one image with camelCase API 
  const abort=new AbortController();const models:unknown[]=[];const module=createCommunityCommands({signal:abort.signal,transport:async()=>Response.json({success:true,data:{items:Array.from({length:7},(_,i)=>({itemName:'item'+i,starCode:'STAR'+i}))}}),renderShop:async(model)=>{models.push(model);return [{png:Buffer.from('fixture')}] as never;}});
  try{const result=await module.fallback!('&商店 详细 2',{} as never);expect(result).toBeDefined();expect(models).toHaveLength(1);expect((models[0] as {entries:unknown[]}).entries).toHaveLength(3);}finally{module.dispose();abort.abort();}
 });
+
+test('team joining needs a verified role but no star code, batch shop isolates item errors',async()=>{
+ const directory=await mkdtemp(join(tmpdir(),'planet-batch-')),abort=new AbortController(),profileDirectory=join(directory,'users');await import('node:fs/promises').then(fs=>fs.mkdir(profileDirectory));
+ await Bun.write(join(profileDirectory,'42.yaml'),Bun.YAML.stringify({version:1,user:{qq:'42'},profile:{id:1},enabled:false,account:{stuid:'67890',ltuid:'67890',mid:'fixture',stoken:'v2_fixture-stoken',cookie:'ltuid_v2=67890; cookie_token_v2=fixture'},device:{id:'fixture-device',fp:'fixture-fp',bound:true}}));
+ const requests:{path:string,body:Record<string,unknown>}[]=[];const module=createCommunityCommands({signal:abort.signal,directory:join(directory,'state'),profileDirectory,hoyoTransport:async()=>Response.json({retcode:0,data:{list:[{game_biz:'hyg_cn',game_uid:'100000042',region:'prod_gf_cn',nickname:'Fixture'}]}}),transport:async(url,init)=>{const body=JSON.parse(String(init.body));requests.push({path:url.pathname,body});if(body.itemName==='bad')throw Error('fixture');return Response.json({success:true,data:{id:1}});}});
+ try{
+  expect(String(await module.fallback!('&组队 加入 12',{user_id:42} as never))).toContain('已提交');expect(requests[0]!.body).toEqual({uid:'100000042',nickname:'Fixture'});
+  await module.fallback!('&星空码 STAR42',{user_id:42} as never);
+  const reply=String(await module.fallback!('&商店 发布 apple bad pear apple',{user_id:42} as never));expect(requests.slice(1).map(r=>r.body.itemName)).toEqual(['apple','bad','pear']);expect(reply).toContain('apple');expect(reply).toContain('bad');expect(reply).toContain('pear');
+ }finally{module.dispose();abort.abort();await rm(directory,{recursive:true,force:true});}
+});

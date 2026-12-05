@@ -9,7 +9,7 @@ import type { GroupTransport } from '../../lib/adapters/onebot-groups.ts';
 import { createCommunityApi, officialInvite, row, string, type CommunityRow } from './community-api.ts';
 import { createCommunityState, type ReminderKind } from './community-state.ts';
 import { segment } from '../../lib/messages.ts';
-import { shopPage } from './shop-page.ts';
+import { shopPage, vegetablePage } from './shop-page.ts';
 import catalog from './i18n/zh-CN.json';
 const translate = createTranslator('planet', catalog.messages);
 const communityText = (key:string, data?:Record<string,string|number>) => translate(`community.${key}`,data);
@@ -107,7 +107,7 @@ export function createCommunityCommands(options:{signal:AbortSignal;directory?:s
       const publish=/^发布\s+(.+)$/su.exec(argument),joinTeam=kind==='组队'?/^加入\s+(\d+)$/u.exec(argument):null,ranking=kind==='排行'?/^提交\s+(\S+)\s+(\d+(?:\.\d+)?)\s+(\d+)$/u.exec(argument):null;
       if(publish||joinTeam||ranking||(kind==='邀请码'&&argument)){
         if(context.isDelegated||inflight.has(session))return communityText('invalid');writing=true;inflight.add(session);
-        const owner=await identity(qq,id,signal,kind!=='邀请码');if(owner.missingCode)return communityText('missingCode');
+        const owner=await identity(qq,id,signal,kind!=='邀请码'&&!joinTeam);if(owner.missingCode)return communityText('missingCode');
         const identityBody={starCode:owner.starCode,authorUid:owner.uid,authorName:owner.name};
         await owner.verify();
         if(kind==='邀请码') {const invite=officialInvite(argument);if(!invite)return communityText('invalid');await api.post('/invites',{...invite,activity:'star_gift',author_name:owner.name},signal);}
@@ -120,7 +120,15 @@ export function createCommunityCommands(options:{signal:AbortSignal;directory?:s
           await api.submitRanking({type:'ranking',title:`${ranking[1]} - ${size}cm`,content:`${size}cm ×${count}`,...identityBody,additionalData:{itemName:ranking[1],itemCategory:category,category,sizeValue:size,captureCount:count}},url,signal,owner.verify);
         } else if(publish){
           const tokens=publish[1]!.split(/\s+/u);
-          if(kind==='商店')await api.post('/shop/shop/items',{...identityBody,itemName:publish[1]},signal);
+          if(kind==='商店'){
+            const results:string[]=[];
+            for(const itemName of new Set(tokens)){
+              await owner.verify();
+              try{await api.post('/shop/shop/items',{...identityBody,itemName},signal);results.push(`${itemName}：${communityText('submitted')}`);}
+              catch{signal.throwIfAborted();await owner.verify();results.push(`${itemName}：${communityText('writeFailure')}`);}
+            }
+            await owner.verify();return results.join('\n');
+          }
           else if(kind==='寄售'||kind==='求购') {const item=tokens[0],count=number(tokens[1],1,1_000_000),price=number(tokens[2]);if(!item||count===undefined||!Number.isInteger(count)||(kind==='寄售'&&price===undefined))return communityText('invalid');await api.post(kind==='寄售'?'/shop/consignment/items':'/shop/wanted/items',{...identityBody,itemName:item,count,...(kind==='寄售'&&{price})},signal);}
           else if(kind==='组队'){const [game,name,players,startAt]=tokens,n=number(players,2,100);if(!game||!name||!n||!Number.isInteger(n)||!startAt||!Number.isFinite(Date.parse(startAt)))return communityText('invalid');await api.post('/team-up',{game,title:name,maxPlayers:n,startAt,uid:owner.uid,starCode:owner.starCode,nickname:owner.name},signal);}
           else if(kind==='菜价'){const preset=await api.get('/admin/vegetable-preset/public',signal),crops=Array.isArray(preset)?preset:rows(preset),prices=tokens.map(token=>number(token));if(prices.length!==crops.length||prices.some(p=>p===undefined||!Number.isInteger(p)))return communityText('invalid');let done=0;try{for(let i=0;i<crops.length;i++){await owner.verify();const crop=typeof crops[i]==='string'?String(crops[i]):string(row(crops[i]).name??row(crops[i]).crop);await api.post('/tickets',{type:'vegetable_price',title:`${crop} ${prices[i]}`,content:`${crop}：${prices[i]}`,...identityBody,additionalData:{cropName:crop,price:prices[i]}},signal);done++;}}catch{return communityText('partial',{done,total:crops.length});}}
@@ -132,6 +140,12 @@ export function createCommunityCommands(options:{signal:AbortSignal;directory?:s
       let list=rows(await api.get(path,signal));
       if(kind==='商店'){
         const model=shopPage(list,argument,title,communityText('source'),communityText('starCode'),communityText('item'),communityText('author'));
+        if(!model.entries.length)return communityText('empty',{title});
+        const render=options.renderShop??(await import('./catalog-card.ts')).renderCatalogCards;
+        const images=await render(model,signal);return images[0]?segment.image(images[0].png):communityText('empty',{title});
+      }
+      if(kind==='菜价'&&/^图片(?:\s*\d+)?$/u.test(argument)){
+        const model=vegetablePage(list,argument,title,communityText('source'),communityText('starCode'),communityText('price'));
         if(!model.entries.length)return communityText('empty',{title});
         const render=options.renderShop??(await import('./catalog-card.ts')).renderCatalogCards;
         const images=await render(model,signal);return images[0]?segment.image(images[0].png):communityText('empty',{title});

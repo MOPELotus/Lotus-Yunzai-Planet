@@ -88,6 +88,23 @@
         "community.ts": "f9a4e2c8a5768d038d0f905f6b09f5f07c9236e1a52c389bc909a1942f5dab73",
         "catalog-card.ts": "bfc674aa78f0be6c81bfe0a0c4f96b3d896d5bc69251c81fd14a6b9784a0954d"
       }
+    },
+    {
+      "id": "community-vegetable-pagination-and-shop-publish",
+      "sourceSha": "cda81dc4228a7848a1d608412e0d83d26e552e18",
+      "sourcePaths": [
+        "dist/apps/vegPrice.js",
+        "dist/apps/shop.js",
+        "dist/apps/team.js"
+      ],
+      "localPaths": [
+        "shop-page.ts",
+        "community.ts"
+      ],
+      "localSha256": {
+        "shop-page.ts": "4257ac52b1408d4499e046d46feac9938c9f6d0254990fc5341929c56cd66aab",
+        "community.ts": "2a5a528da3fc8737b2f92aa1c0134cd01c1d80b63b8d2a4dc5d7d5ec60396b5e"
+      }
     }
   ],
   "resources": {
