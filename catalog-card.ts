@@ -41,7 +41,7 @@ function background(ctx: Context, height: number, image: Image) {
     ctx.fillStyle = 'rgba(7, 16, 34, .45)';
     ctx.fillRect(0, 0, width, height);
 }
-function header(ctx: Context, model: CatalogModel, page: number, pages: number) { setText(ctx, 32, '#e9d6aa', true); ctx.fillText(model.title, 32, 24, width - 64); setText(ctx, 15, '#bdd4cf'); ctx.fillText(model.source, 32, 70, width - 64); ctx.fillText(`${t('catalog.total', { count: model.entries.length })} · ${t('catalog.page', { page, pages })}`, 32, 96, width - 64); }
+function header(ctx: Context, model: CatalogModel, page: number, pages: number) { setText(ctx, 32, '#e9d6aa', true); ctx.fillText(model.title, 32, 24, width - 64); setText(ctx, 15, '#bdd4cf'); ctx.fillText(model.source, 32, 70, width - 64); ctx.fillText(`${t('catalog.total', { count: model.pagination?.total ?? model.entries.length })} · ${t('catalog.page', { page: model.pagination?.page ?? page, pages: model.pagination?.pages ?? pages })}`, 32, 96, width - 64); }
 interface DetailLine {
     readonly text: string;
     readonly color: string;

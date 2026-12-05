@@ -27,6 +27,7 @@ export interface CatalogModel {
     readonly entries: readonly CatalogEntry[];
     readonly detailed: boolean;
     readonly source: string;
+    readonly pagination?: { page: number; pages: number; total: number };
 }
 type ObjectData = Record<string, unknown>;
 const obj = (value: unknown): ObjectData => value !== null && typeof value === 'object' && !Array.isArray(value) ? value as ObjectData : {};

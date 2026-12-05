@@ -38,3 +38,6 @@
 - [SOURCES.json](./SOURCES.json) 按功能模块分别记录实际采用范围与对应 hash，不以整仓 SHA 宣称未采用功能也已同步。
 
 - 谷地子模块：参考 Petitopia/Planet-Plugin@9ac4373c2dca506ba78c05c3f79901ec55b83176 增加 `#星布` 前缀兼容，并从官方B站公测PV https://www.bilibili.com/video/BV15Pkvz1Ejj (owner.mid=3546622923377024) 视频描述核实补充公测兑换码 MWDX1204
+
+
+该功能参考了 `Petitopia/Planet-Plugin`（固定提交 `cda81dc4228a7848a1d608412e0d83d26e552e18`）中 `dist/apps/shop.js` 的分组去重与仅首图分页语义，在本地通过 `shop-page.ts`、`community.ts`、`catalog-card.ts` 独立适配实现，并保留 AGPL-3.0 许可协议。当前仅适配上述商店浏览与分页逻辑，未引入该上游源的批量发布、按钮取消权限及旧 Redis 设备迁移等功能。

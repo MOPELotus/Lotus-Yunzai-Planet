@@ -8,6 +8,8 @@ import type { CommandModule, CommandReply, MessageFallbackContext } from '../../
 import type { GroupTransport } from '../../lib/adapters/onebot-groups.ts';
 import { createCommunityApi, officialInvite, row, string, type CommunityRow } from './community-api.ts';
 import { createCommunityState, type ReminderKind } from './community-state.ts';
+import { segment } from '../../lib/messages.ts';
+import { shopPage } from './shop-page.ts';
 import catalog from './i18n/zh-CN.json';
 const translate = createTranslator('planet', catalog.messages);
 const communityText = (key:string, data?:Record<string,string|number>) => translate(`community.${key}`,data);
@@ -21,7 +23,7 @@ function safeUrl(value:unknown) { try { const u=new URL(string(value));return u.
 function compact(value:unknown) { return string(value,500).replace(/\s+/gu,' ').trim(); }
 function lines(item:CommunityRow): string {
   const fields: [string,unknown][] = [
-    ['id',item.id],['item',item.item_name??item.related_name??item.flower??item.creature_name??item.species],['title',item.title],['note',item.content??item.description??item.detail],
+    ['id',item.id],['item',item.item_name??item.itemName??item.related_name??item.flower??item.creature_name??item.species],['title',item.title],['note',item.content??item.description??item.detail],
     ['author',item.author_name??item.authorName??item.player_name??item.uploaderName??item.author],['starCode',item.star_code??item.starCode],['price',item.price??item.related_value],
     ['count',item.item_count??item.count],['size',item.size??item.size_cm??item.sizeCm??item.size_value],['catchCount',item.catch_count??item.catchCount],
     ['game',item.game],['participants',item.max_players??item.maxPlayers],['start',item.start_at??item.startAt??item.start_time],['end',item.end_at??item.endAt??item.end_time],
@@ -31,7 +33,7 @@ function lines(item:CommunityRow): string {
   return fields.filter(([,value])=>value!==null&&value!==undefined&&value!=='').map(([key,value])=>`${communityText(key)}：${compact(value)}`).join('\n');
 }
 function forward(title:string,entries:readonly string[]): CommandReply { if(!entries.length)return communityText('empty',{title});if(entries.length===1)return `${title}\n${entries[0]}`;return {type:'forward',nodes:entries.map(entry=>`${title}\n${entry}`),batchSize:30}; }
-export function createCommunityCommands(options:{signal:AbortSignal;directory?:string;profileDirectory?:string;hoyoTransport?:HoyoTransport;transport?:HoyoTransport;groups?:GroupTransport;now?:()=>number}): CommandModule & { dispose(): void; runReminders(): Promise<void> } {
+export function createCommunityCommands(options:{signal:AbortSignal;directory?:string;profileDirectory?:string;hoyoTransport?:HoyoTransport;transport?:HoyoTransport;groups?:GroupTransport;now?:()=>number;renderShop?:typeof import('./catalog-card.ts').renderCatalogCards}): CommandModule & { dispose(): void; runReminders(): Promise<void> } {
   const profiles=createProfileStore(options.profileDirectory),client=createProfileHoyoClient(profiles,options.hoyoTransport??fetch),api=createCommunityApi(options.transport??fetch);
   let state:ReturnType<typeof createCommunityState>|undefined;
   const database=()=>state??=createCommunityState(options.directory??fileURLToPath(new URL('../../data/planet/',import.meta.url)));
@@ -127,7 +129,14 @@ export function createCommunityCommands(options:{signal:AbortSignal;directory?:s
         await owner.verify();return communityText('submitted');
       }
       const path=listPaths[kind as keyof typeof listPaths];if(!path)return communityText('invalid');
-      let list=rows(await api.get(path,signal));if(argument)list=list.filter(item=>Object.values(item).some(value=>string(value).includes(argument)));
+      let list=rows(await api.get(path,signal));
+      if(kind==='商店'){
+        const model=shopPage(list,argument,title,communityText('source'),communityText('starCode'),communityText('item'),communityText('author'));
+        if(!model.entries.length)return communityText('empty',{title});
+        const render=options.renderShop??(await import('./catalog-card.ts')).renderCatalogCards;
+        const images=await render(model,signal);return images[0]?segment.image(images[0].png):communityText('empty',{title});
+      }
+      if(argument)list=list.filter(item=>Object.values(item).some(value=>string(value).includes(argument)));
       return forward(`${title} · ${communityText('source')}`,list.slice(0,200).map(lines));
     }catch(error){if(signal.aborted)return;if(error instanceof ProfileError)return communityText(error.code==='changed'?'changed':'missingProfile',{id});return writing?communityText('writeFailure'):communityText('failure',{title});}
     finally{if(writing)inflight.delete(session);}

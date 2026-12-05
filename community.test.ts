@@ -72,3 +72,8 @@ test('symbol prefixes route community queries and help without consuming other g
   expect(reads).toBe(3);
  } finally {abort.abort();await module.dispose?.();await rm(directory,{recursive:true,force:true});}
 });
+
+test('shop routes default and detail pagination to one image with camelCase API fields',async()=>{
+ const abort=new AbortController();const models:unknown[]=[];const module=createCommunityCommands({signal:abort.signal,transport:async()=>Response.json({success:true,data:{items:Array.from({length:7},(_,i)=>({itemName:'item'+i,starCode:'STAR'+i}))}}),renderShop:async(model)=>{models.push(model);return [{png:Buffer.from('fixture')}] as never;}});
+ try{const result=await module.fallback!('&商店 详细 2',{} as never);expect(result).toBeDefined();expect(models).toHaveLength(1);expect((models[0] as {entries:unknown[]}).entries).toHaveLength(3);}finally{module.dispose();abort.abort();}
+});

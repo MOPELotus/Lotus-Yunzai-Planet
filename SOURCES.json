@@ -71,6 +71,23 @@
         "community.ts": "79f20321733a1dbfe229eaf8fd800e73ffc0cbf8a809a4afd9343cb7c205ae82",
         "launch-code.ts": "e921f0aecabfa789b1089b8d187596cd9702fc5a94354ebc4caaa09ea77dc293"
       }
+    },
+    {
+      "id": "community-shop-pagination",
+      "sourceSha": "cda81dc4228a7848a1d608412e0d83d26e552e18",
+      "sourcePaths": [
+        "dist/apps/shop.js"
+      ],
+      "localPaths": [
+        "shop-page.ts",
+        "community.ts",
+        "catalog-card.ts"
+      ],
+      "localSha256": {
+        "shop-page.ts": "6bcaac7f96a3f0685b5d04bbd5631e08dcf4a1d77b11dd32589a981b9bd6e213",
+        "community.ts": "f9a4e2c8a5768d038d0f905f6b09f5f07c9236e1a52c389bc909a1942f5dab73",
+        "catalog-card.ts": "bfc674aa78f0be6c81bfe0a0c4f96b3d896d5bc69251c81fd14a6b9784a0954d"
+      }
     }
   ],
   "resources": {
