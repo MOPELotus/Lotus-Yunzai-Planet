@@ -55,7 +55,7 @@ test('all ordinary encyclopedia icons resolve to existing bundled files without 
         expect((await stat(path)).size).toBeGreaterThan(0);
 });
 test('prefixes normalize without capturing unrelated p words or existing account record aliases', () => {
-    for (const prefix of ['&', '＆', 'p', 'pp', 'planet', '#星布谷地', '#杏鲍菇'])
+    for (const prefix of ['&', '＆', 'p', 'pp', 'planet', '#星布谷地', '#星布', '#杏鲍菇'])
         expect(normalizePlanetCatalogMessage(prefix + '菜谱 菌菇汤')).toBe('菜谱 菌菇汤');
     expect(normalizePlanetCatalogMessage('#原神面板')).toBeUndefined();
     for (const input of ['AT&T', '*菜谱', '%菜谱', '普通文字＆菜谱']) expect(normalizePlanetCatalogMessage(input)).toBeUndefined();

@@ -6,6 +6,7 @@ export const planetLaunchCodes: readonly { readonly code: string; readonly expir
   ...['XBGD1204CC', 'XBGDbzYY', 'XBGDtapHP', 'XBGDhykbFX', 'XBGD4399ICON'].map(code => ({ code, source: 'https://www.miyoushe.com/planet/article/79884348' })),
   { code: 'XBGDmysGZ', source: 'https://www.miyoushe.com/planet/article/79969394' },
   { code: 'HANVT5WDAL86', source: 'https://www.miyoushe.com/planet/article/79971286' },
+  { code: 'MWDX1204', source: 'https://www.bilibili.com/video/BV15Pkvz1Ejj' },
   ...['XBGD666', 'XBGDYYDS'].map(code => ({ code, source: 'https://www.easck.net/handbook/2026/12-04/1224147.shtml' })),
 ];
 
@@ -27,7 +28,7 @@ export function planetLaunchMessages(now: number) {
 }
 
 export function planetLaunchCodeReply(message: string, now = Date.now()) {
-  if (!/^(?:[&＆]|#星布谷地|#杏鲍菇|p|pp|planet)(?:公测)?(?:兑换码|code)$/iu.test(message.trim())) return;
+  if (!/^(?:[&＆]|#星布谷地|#星布|#杏鲍菇|p|pp|planet)(?:公测)?(?:兑换码|code)$/iu.test(message.trim())) return;
   const { expired, messages } = planetLaunchMessages(now);
   return expired ? messages.join('\n') : { type: 'forward' as const, nodes: messages };
 }

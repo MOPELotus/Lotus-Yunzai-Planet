@@ -25,7 +25,7 @@
         "catalog-card.ts"
       ],
       "localSha256": {
-        "catalog.ts": "eb8b61cc1367c99a46949175ec88fab6efd20bd3be6da9e3a7326f5a201154ef",
+        "catalog.ts": "c5c6b4ced12c666c8b8fb61def03a4775df525a248d4eb2644027dd18e23ec2a",
         "catalog-card.ts": "0cd08a40923ac40c311d1facf49d1213cf933a4725f9f5869273e3dd3e8ce51f"
       }
     },
@@ -50,9 +50,26 @@
         "community-state.ts"
       ],
       "localSha256": {
-        "community.ts": "16ff61247e428759d94e96595829902d0ffaf54951e389fc38064eefdfe094f0",
+        "community.ts": "79f20321733a1dbfe229eaf8fd800e73ffc0cbf8a809a4afd9343cb7c205ae82",
         "community-api.ts": "b4706e98f40949abe18a5ab6a4daad1bac5a5495cf6e56a30db611c86a950d2b",
         "community-state.ts": "7d0e21b3d20fa80a821986983941f0450b866615c397e988666c88b5d8aa0e35"
+      }
+    },
+    {
+      "id": "command-prefix",
+      "sourceSha": "9ac4373c2dca506ba78c05c3f79901ec55b83176",
+      "sourcePaths": [
+        "dist/lib/common.js"
+      ],
+      "localPaths": [
+        "catalog.ts",
+        "community.ts",
+        "launch-code.ts"
+      ],
+      "localSha256": {
+        "catalog.ts": "c5c6b4ced12c666c8b8fb61def03a4775df525a248d4eb2644027dd18e23ec2a",
+        "community.ts": "79f20321733a1dbfe229eaf8fd800e73ffc0cbf8a809a4afd9343cb7c205ae82",
+        "launch-code.ts": "e921f0aecabfa789b1089b8d187596cd9702fc5a94354ebc4caaa09ea77dc293"
       }
     }
   ],
