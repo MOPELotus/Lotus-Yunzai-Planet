@@ -2450,5 +2450,40 @@
       "http": 200,
       "retcode": 0
     }
+  },
+  "officialGacha": {
+    "page": "https://planet.mihoyo.com/news?gacha=1",
+    "script": "https://planet.mihoyo.com/_nuxt/3384fda.js",
+    "scriptSha256": "e317ac1c72ed39b7e7a0cd89b488f064dbf2e2fd00de21b8edce10b4d2a39dad",
+    "endpoint": "https://prod-gacha-public-cn-outer.hygxbgd.com/api/v1/gacha/public/activities?region=cn&lang=sc",
+    "responseSha256": "cf9d8c4ba00b173c10e6327ca265a7e0eb9bc53362c4049ea52511c3a6d67657",
+    "checkedAt": "2026-12-06",
+    "method": "GET",
+    "country": "CN",
+    "clientBuild": "CNRELWin1.0.0",
+    "publishedActivities": 6,
+    "publishedItemSlots": 84,
+    "implementation": "independent-typescript",
+    "offlineVerified": true,
+    "typescriptLiveVerified": true,
+    "gpuVerifiedDevice": "NVIDIA RTX A4000",
+    "localPaths": [
+      "gacha-catalog.ts",
+      "gacha-history.ts",
+      "gacha-session.ts",
+      "gacha-session-crypto.ts",
+      "gacha-session-wire.ts",
+      "gacha-session-constants.ts",
+      "gacha-commands.ts",
+      "gacha-card.ts",
+      "gacha-store.ts"
+    ],
+    "referenceOnly": [
+      "https://github.com/Colerar/Ec2b"
+    ],
+    "liveVerifiedAt": "2026-12-06",
+    "liveHistoryRecords": 34,
+    "liveSessionCount": 1,
+    "cachedQueryNetworkRequests": 0
   }
 }
