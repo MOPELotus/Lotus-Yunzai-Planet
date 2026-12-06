@@ -8,7 +8,7 @@ import type { HoyoTransport } from '../../packages/hoyo-client/credentials.ts';
 import type { CommandModule } from '../../lib/commands.ts';
 import { segment } from '../../lib/messages.ts';
 import { readPlanetGachaCatalog, type PlanetGachaPool } from './gacha-catalog.ts';
-import { buildPlanetGachaCards, type PlanetGachaCardModel, type PlanetGachaPoolHistory } from './gacha-history.ts';
+import { buildPlanetGachaCards, planetGachaPages, type PlanetGachaCardModel, type PlanetGachaPoolHistory } from './gacha-history.ts';
 import { createPlanetGachaStore, type PlanetGachaArchive } from './gacha-store.ts';
 import type { PngRender } from '@lotus-yunzai/skia';
 
@@ -17,6 +17,7 @@ const pattern = /^#星布谷地(抽卡记录|抽取记录|更新抽卡记录|确
 type ReadHistory = (context: ProfileAccountContext, role: GameRole, poolIds: number[], options: {
   readonly transport: HoyoTransport; readonly signal: AbortSignal; readonly verify: () => Promise<void>;
 }) => Promise<readonly PlanetGachaPoolHistory[]>;
+type RenderMaterials = (models: readonly PlanetGachaCardModel[], profileId: number) => Promise<PngRender>;
 type Render = (model: PlanetGachaCardModel, profileId: number) => Promise<PngRender>;
 interface Confirmation {
   readonly until: number;
@@ -30,6 +31,7 @@ class GachaCommandError extends Error {
 }
 export function createPlanetGachaCommands(directory: string | undefined, lifecycle: AbortSignal, transport: HoyoTransport, options: {
   readonly render?: Render;
+  readonly renderMaterials?: RenderMaterials;
   readonly readHistory?: ReadHistory;
   readonly readCatalog?: (transport: HoyoTransport, signal: AbortSignal) => Promise<PlanetGachaPool[]>;
   readonly now?: () => number;
@@ -39,6 +41,7 @@ export function createPlanetGachaCommands(directory: string | undefined, lifecyc
   const confirmations = new Map<string, Confirmation>(), updating = new Set<string>();
   const now = options.now ?? Date.now;
   const render: Render = options.render ?? (async (...args) => (await import('./gacha-card.ts')).renderPlanetGachaCard(...args));
+  const renderMaterials: RenderMaterials = options.renderMaterials ?? (async (...args) => (await import('./gacha-card.ts')).renderPlanetGachaMaterials(...args));
   const readHistory: ReadHistory = options.readHistory ?? (async (...args) => (await import('./gacha-session.ts')).readPlanetSessionHistory(...args));
   let store: ReturnType<typeof createPlanetGachaStore> | undefined, disposed = false;
   const archiveStore = () => store ??= createPlanetGachaStore(dataDirectory);
@@ -53,9 +56,9 @@ export function createPlanetGachaCommands(directory: string | undefined, lifecyc
   }
   async function cards(archive: PlanetGachaArchive, id: number, signal: AbortSignal, verify: () => Promise<void>) {
     const nodes = [];
-    for (const model of buildPlanetGachaCards(archive.catalog, archive.history)) {
+    for (const page of planetGachaPages(buildPlanetGachaCards(archive.catalog, archive.history))) {
       signal.throwIfAborted();
-      const result = await render(model, id);
+      const result = page.kind === 'pool' ? await render(page.model, id) : await renderMaterials(page.models, id);
       await verify();
       nodes.push(segment.image(result.png));
     }

@@ -220,7 +220,16 @@
     "gacha.quality4": "奇迹",
     "gacha.materialSummary": "累计获得材料 {count}",
     "gacha.queryUsage": "发送 &抽卡记录 查询本地已保存的六池统计；发送 &更新抽卡记录 并按提示确认后可同步最新记录（需先绑定米游社凭据）",
-    "gacha.proxy": "更新抽取记录失败：当前协议需要通过宿主全局代理的 SOCKS5 UDP 转发游戏流量。请检查全局代理是否已配置且支持 SOCKS5 UDP（如 Mihomo 的 mixed 端口），纯 HTTP 代理端口暂不支持。"
+    "gacha.proxy": "更新抽取记录失败：当前协议需要通过宿主全局代理的 SOCKS5 UDP 转发游戏流量。请检查全局代理是否已配置且支持 SOCKS5 UDP（如 Mihomo 的 mixed 端口），纯 HTTP 代理端口暂不支持。",
+    "gacha.materialTitle": "奇造材料汇总",
+    "gacha.materialScope": "统计本期累计获得，非当前库存",
+    "gacha.materialTotal": "累计获得 {count}",
+    "gacha.unknownCount": "另有 {count} 条未识别记录",
+    "gacha.featuredCount": "近期展示 {shown}/{count} 条彩/金结果（已存总计 {total} 抽）",
+    "gacha.noFeatured": "当前已存记录中暂无彩色奇迹或金色特等结果",
+    "gacha.drawInterval": "间隔抽数",
+    "gacha.sinceFeatured": "距最近一次彩/金已抽 {count} 次",
+    "gacha.intervalNote": "间隔仅计相邻可核对已存彩/金结果，非保底或继承规则。"
   },
   "parameters": {
     "catalog.total": {
@@ -251,6 +260,20 @@
       "id": "id"
     },
     "gacha.materialSummary": {
+      "count": "count"
+    },
+    "gacha.materialTotal": {
+      "count": "count"
+    },
+    "gacha.unknownCount": {
+      "count": "count"
+    },
+    "gacha.featuredCount": {
+      "shown": "shown",
+      "count": "count",
+      "total": "total"
+    },
+    "gacha.sinceFeatured": {
       "count": "count"
     }
   }

@@ -2484,6 +2484,8 @@
     "liveVerifiedAt": "2026-12-06",
     "liveHistoryRecords": 34,
     "liveSessionCount": 1,
-    "cachedQueryNetworkRequests": 0
+    "cachedQueryNetworkRequests": 0,
+    "displayPages": 4,
+    "display": "three-featured-pools-plus-material-summary"
   }
 }
