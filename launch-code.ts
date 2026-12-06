@@ -9,6 +9,7 @@ export const planetLaunchCodes: readonly { readonly code: string; readonly expir
   { code: 'XBGDwbTT', source: 'https://ol.3dmgame.com/gl/360964.html' },
   { code: 'MWDX1204', source: 'https://www.bilibili.com/video/BV15Pkvz1Ejj' },
   ...['XBGD666', 'XBGDYYDS'].map(code => ({ code, source: 'https://www.easck.net/handbook/2026/12-04/1224147.shtml' })),
+  ...['XBGDKLxhs', 'XBGDdyHAO'].map(code => ({ code, source: 'https://petiti-planet.holyfox.net/api/codes' })),
 ];
 
 export function planetLaunchMessages(now: number) {
