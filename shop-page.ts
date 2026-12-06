@@ -1,4 +1,5 @@
 import { string, type CommunityRow } from './community-api.ts';
+import { vegetablePrices } from './community-market.ts';
 import type { CatalogEntry, CatalogModel } from './catalog.ts';
 export function shopPage(rows: readonly CommunityRow[], argument: string, title: string, source: string, codeLabel: string, itemLabel: string, authorLabel: string): CatalogModel {
   const parsed=/^(详细)(?:\s+(\d+))?$|^(\d+)(?:\s+(.*))?$/u.exec(argument);
@@ -19,10 +20,9 @@ export function shopPage(rows: readonly CommunityRow[], argument: string, title:
 }
 export function vegetablePage(rows: readonly CommunityRow[], argument: string, title: string, source: string, codeLabel: string, priceLabel: string): CatalogModel {
   const requested=Number(argument.match(/\d+$/u)?.[0]??1);
-  const value=(r:CommunityRow)=>Number(r.price??r.related_value);
-  const entries:CatalogEntry[]=rows.toSorted((a,b)=>(Number.isFinite(value(b))?value(b):-1)-(Number.isFinite(value(a))?value(a):-1)).map(r=>({
-    name:string(r.cropName??r.crop_name??r.title),fields:[[priceLabel,`${priceLabel} ${string(r.price??r.related_value)} · ${codeLabel} ${string(r.starCode??r.star_code)}`]]
-  }));
+  const entries:CatalogEntry[]=vegetablePrices(rows).flatMap(([,items])=>items.map(r=>({
+    name:string(r.cropName),fields:[[priceLabel,`${priceLabel} ${string(r.price)} · ${codeLabel} ${string(r.starCode)}`]]
+  })));
   const total=entries.length,pages=Math.max(1,Math.ceil(total/30)),page=Math.min(pages,Math.max(1,Number.isSafeInteger(requested)?requested:1));
   return {title,source,detailed:false,entries:entries.slice((page-1)*30,page*30),pagination:{page,pages,total}};
 }

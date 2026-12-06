@@ -4,7 +4,7 @@
   "branch": "main",
   "license": "AGPL-3.0",
   "licenseFile": "LICENSE",
-  "reviewedHead": "45d0d53f135465df36049bdafe51fbcce6bd6c55",
+  "reviewedHead": "94736935737287bd57da6a95bdc0384f1360a9f0",
   "adoptedHead": "57cc3c345f3f3b0296ebd9cbd9870e0113ab79d1",
   "adoption": "scoped-adaptation",
   "scopes": [
@@ -105,6 +105,27 @@
         "shop-page.ts": "4257ac52b1408d4499e046d46feac9938c9f6d0254990fc5341929c56cd66aab",
         "community.ts": "2a5a528da3fc8737b2f92aa1c0134cd01c1d80b63b8d2a4dc5d7d5ec60396b5e"
       }
+    },
+    {
+      "id": "community-vegetable-complete-and-habitat-filter",
+      "sourceSha": "94736935737287bd57da6a95bdc0384f1360a9f0",
+      "sourcePaths": [
+        "dist/apps/vegPrice.js",
+        "dist/apps/shop.js",
+        "dist/lib/siteApi.js"
+      ],
+      "localPaths": [
+        "community-market.ts",
+        "community.ts",
+        "shop-page.ts"
+      ],
+      "localSha256": {
+        "community-market.ts": "4e550988d846a5a153812395711c918006439374250feb4be443779d2563d08f",
+        "community.ts": "f4d317d5bd2de4ba4e0bdd1ce2bb5f523e212fdd4c8a821c54aac570accc107c",
+        "shop-page.ts": "98d1689c16f13158a9e901f58232f8c2ec14bf75624935b1295a820626cc6855"
+      },
+      "evidence": "internal/upstream-sync/20261206-noon/planet-diff",
+      "description": "Petitopia/Planet-Plugin 固定提交 94736935737287bd57da6a95bdc0384f1360a9f0 增量；适用范围：Lotus-Yunzai 菜价查询分页与多作物解析、商店「&商店 小栖地相关」筛选（未新增独立小栖地资料页，上游 getHabitats 仅声明未接命令）。"
     }
   ],
   "resources": {

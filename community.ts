@@ -9,6 +9,7 @@ import type { GroupTransport } from '../../lib/adapters/onebot-groups.ts';
 import { createCommunityApi, officialInvite, row, string, type CommunityRow } from './community-api.ts';
 import { createCommunityState, type ReminderKind } from './community-state.ts';
 import { segment } from '../../lib/messages.ts';
+import { vegetableTickets, vegetablePrices, habitatItems, habitatSummary } from './community-market.ts';
 import { shopPage, vegetablePage } from './shop-page.ts';
 import catalog from './i18n/zh-CN.json';
 const translate = createTranslator('planet', catalog.messages);
@@ -54,12 +55,12 @@ export function createCommunityCommands(options:{signal:AbortSignal;directory?:s
       const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now).split(':').map(Number),hour=parts[0],minute=parts[1]??0;
       const signal=AbortSignal.any([options.signal,AbortSignal.timeout(100_000)]);
       const cache=new Map<string,unknown>();
-      const get=async(path:string)=>{if(!cache.has(path))cache.set(path,await api.get(path,signal));return cache.get(path);};
+      const get=async(path:string)=>{if(!cache.has(path))cache.set(path,path===listPaths.菜价?await vegetableTickets(p=>api.get(p,signal)):await api.get(path,signal));return cache.get(path);};
       for(const sub of subscriptions) {try {
         if(!online.has(sub.bot))continue;
         const messages:{identity:string;text:string}[]=[];
         if(sub.kind==='news')for(const entry of await news('official',signal))messages.push({identity:entry.id,text:communityText('newsReminder',{lines:[entry.title,entry.url].filter(Boolean).join('\n')})});
-        if(sub.kind==='veg'&&(hour===11||hour===19)&&minute<10)messages.push({identity:`${date}:${hour}`,text:communityText('vegReminder',{lines:rows(await get(listPaths.菜价)).slice(0,8).map(lines).join('\n\n')})});
+        if(sub.kind==='veg'&&(hour===11||hour===19)&&minute<10)messages.push({identity:`${date}:${hour}`,text:communityText('vegReminder',{lines:vegetablePrices(rows(await get(listPaths.菜价))).flatMap(([,items])=>items).slice(0,8).map(lines).join('\n\n')})});
         if(sub.kind==='activity'||sub.kind==='deadline')for(const entry of rows(await get(listPaths.社区活动))) {
           const time=string(sub.kind==='activity'?entry.start_at??entry.startAt??entry.start_time:entry.end_at??entry.endAt??entry.end_time);
           const parsed=Date.parse(/(?:Z|[+-]\d\d:\d\d)$/u.test(time)?time:time.includes('T')?time+'+08:00':time.replace(' ','T')+'+08:00');
@@ -137,7 +138,8 @@ export function createCommunityCommands(options:{signal:AbortSignal;directory?:s
         await owner.verify();return communityText('submitted');
       }
       const path=listPaths[kind as keyof typeof listPaths];if(!path)return communityText('invalid');
-      let list=rows(await api.get(path,signal));
+      let list=kind==='菜价'?await vegetableTickets(p=>api.get(p,signal)):kind==='商店'&&argument==='小栖地相关'?await habitatItems(p=>api.get(p,signal)):rows(await api.get(path,signal));
+      if(kind==='商店'&&argument==='小栖地相关')return forward(`${title} · ${communityText('source')}`,habitatSummary(list).map(lines));
       if(kind==='商店'){
         const model=shopPage(list,argument,title,communityText('source'),communityText('starCode'),communityText('item'),communityText('author'));
         if(!model.entries.length)return communityText('empty',{title});
@@ -150,6 +152,7 @@ export function createCommunityCommands(options:{signal:AbortSignal;directory?:s
         const render=options.renderShop??(await import('./catalog-card.ts')).renderCatalogCards;
         const images=await render(model,signal);return images[0]?segment.image(images[0].png):communityText('empty',{title});
       }
+      if(kind==='菜价'){const keyword=argument.trim();return forward(`${title} · ${communityText('source')}`,vegetablePrices(list).filter(([crop])=>!keyword||crop.includes(keyword)).map(([crop,items])=>`${crop}\n${items.map(lines).join('\n\n')}`));}
       if(argument)list=list.filter(item=>Object.values(item).some(value=>string(value).includes(argument)));
       return forward(`${title} · ${communityText('source')}`,list.slice(0,200).map(lines));
     }catch(error){if(signal.aborted)return;if(error instanceof ProfileError)return communityText(error.code==='changed'?'changed':'missingProfile',{id});return writing?communityText('writeFailure'):communityText('failure',{title});}
