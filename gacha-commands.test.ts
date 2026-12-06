@@ -18,15 +18,15 @@ async function fixture(run:(directory:string,profile:string)=>Promise<void>){
 }
 const rendered={png:Buffer.from('fixture'),engine:{renderer:'GPU',device:'fixture'}}as PngRender;
 test('gacha query never starts a game session; owner confirmation updates then forwards three large pools and one material summary including empty pools',()=>fixture(async(directory)=>{
- let sessions=0,lookups=0;const totals:number[]=[],materialCounts:number[][]=[];
+ let sessions=0,lookups=0,catalogReads=0;const totals:number[]=[],materialCounts:number[][]=[];
  const commands=createPlanetGachaCommands(directory,new AbortController().signal,async(url)=>{
   lookups++;expect(url.pathname).toContain('getUserGameRolesByCookie');return Response.json({retcode:0,data:{list:[role]}});
- },{readCatalog:async()=>catalog,readHistory:async(_account,_role,poolIds,options)=>{await options.verify();sessions++;expect(poolIds).toEqual([10001,10002,10003,10004,10005,10006]);return poolIds.map(poolId=>({poolId,records:poolId===10006?[record]:[]}));},renderMaterials:async models=>{materialCounts.push(models.map(model=>model.quantity));return rendered;},render:async model=>{totals.push(model.total);return rendered;}});
+ },{readCatalog:async()=>{catalogReads++;return catalog;},readHistory:async(_account,_role,poolIds,options)=>{await options.verify();sessions++;expect(poolIds).toEqual([10001,10002,10003,10004,10005,10006]);return poolIds.map(poolId=>({poolId,records:poolId===10006?[record]:[]}));},renderMaterials:async models=>{materialCounts.push(models.map(model=>model.quantity));return rendered;},render:async model=>{totals.push(model.total);return rendered;}});
  try {
   await commands.fallback!('#星布谷地抽卡记录',context);expect(lookups).toBe(0);expect(sessions).toBe(0);
-  await commands.fallback!('#星布谷地更新抽卡记录',context);expect(sessions).toBe(0);
+  const prompt=await commands.fallback!('#星布谷地更新抽卡记录',context);expect(prompt).toContain('退出');expect(catalogReads).toBe(0);expect(sessions).toBe(0);
   const result=await commands.fallback!('#星布谷地确认更新抽卡记录',context);
-  expect(result).toMatchObject({type:'forward'});if(!result||typeof result!=='object'||!('nodes'in result))throw Error('expected forward');expect(result.nodes).toHaveLength(4);expect(totals).toEqual([0,0,0]);expect(materialCounts).toEqual([[0,0,8]]);expect(sessions).toBe(1);
+  expect(result).toMatchObject({type:'forward'});if(!result||typeof result!=='object'||!('nodes'in result))throw Error('expected forward');expect(result.nodes).toHaveLength(4);expect(totals).toEqual([0,0,0]);expect(materialCounts).toEqual([[0,0,8]]);expect(sessions).toBe(1);expect(catalogReads).toBe(1);
   const reads=lookups;totals.length=0;
   await commands.fallback!('#星布谷地抽卡记录',context);expect(lookups).toBe(reads);expect(sessions).toBe(1);expect(totals).toHaveLength(3);
   await commands.fallback!('#星布谷地确认更新抽卡记录',context);expect(sessions).toBe(1);
