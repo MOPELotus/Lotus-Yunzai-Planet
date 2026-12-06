@@ -29,7 +29,7 @@ export function vegetablePrices(tickets:readonly CommunityRow[]) {
   if(typeof data==='string'){try{data=JSON.parse(data);}catch{}if(typeof data==='string'){for(const part of data.split(/[|,;，；\n]+/u)){const m=/^(.+?)\s*[:：]\s*(-?\d+(?:\.\d+)?)\s*$/u.exec(part.trim());if(m)add(m[1],m[2]);}}}
   const d=row(data);if(Array.isArray(d.crops)&&Array.isArray(d.prices))d.crops.forEach((crop,i)=>add(crop,(d.prices as unknown[])[i]));
  }
- return [...groups].map(([crop,items])=>{const seen=new Set<string>();return [crop,items.toSorted((a,b)=>Number(b.price)-Number(a.price)).filter(item=>{const key=JSON.stringify([item.starCode,item.price]);if(seen.has(key))return false;seen.add(key);return true;}).slice(0,5)] as const;}).sort((a,b)=>Number(b[1][0]?.price??-1)-Number(a[1][0]?.price??-1));
+ return [...groups].map(([crop,items])=>{const seen=new Set<string>();return [crop,items.toSorted((a,b)=>Number(b.price)-Number(a.price)).filter(item=>{const key=string(item.starCode)||JSON.stringify([null,item.price]);if(seen.has(key))return false;seen.add(key);return true;}).slice(0,5)] as const;}).sort((a,b)=>Number(b[1][0]?.price??-1)-Number(a[1][0]?.price??-1));
 }
 
 export function habitatSummary(items:readonly CommunityRow[]){

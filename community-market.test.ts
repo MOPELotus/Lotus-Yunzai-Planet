@@ -7,8 +7,8 @@ test('vegetable cursor continuation reads later prices and rejects repeated curs
  await expect(vegetableTickets(async()=>({hasMore:true,nextCursor:'repeat'}))).rejects.toThrow('pagination');
 });
 test('prices expands multi-crop ticket variants, rejects invalid prices and deduplicates top five per crop',()=>{
- const tickets=[{crops_data:'{"crops":["a","b"],"prices":[0,20]}',star_code:'S1'},{cropsData:'a:30;b：40',starCode:'S2'},{related_name:'b',related_value:40,star_code:'S2'},...Array.from({length:8},(_,i)=>({cropName:'a',price:i,starCode:'N'+i})),{cropName:'bad',price:null}];
- const groups=vegetablePrices(tickets);expect(groups[0]![0]).toBe('b');expect(groups[0]![1].map(x=>x.price)).toEqual([40,20]);expect(groups[1]![1].map(x=>x.price)).toEqual([30,7,6,5,4]);expect(groups.some(([name])=>name==='bad')).toBe(false);
+ const tickets=[{crops_data:'{"crops":["a","b"],"prices":[0,20]}',star_code:'S1'},{cropsData:'a:30;b：40',starCode:'S2'},{related_name:'b',related_value:40,star_code:'S2'},{related_name:'b',related_value:35,star_code:'S2'},{related_name:'b',related_value:40,star_code:'S3'},...Array.from({length:8},(_,i)=>({cropName:'a',price:i,starCode:'N'+i})),{cropName:'bad',price:null}];
+ const groups=vegetablePrices(tickets);expect(groups[0]![0]).toBe('b');expect(groups[0]![1].map(x=>x.price)).toEqual([40,40,20]);expect(groups[1]![1].map(x=>x.price)).toEqual([30,7,6,5,4]);expect(groups.some(([name])=>name==='bad')).toBe(false);
 });
 test('habitat filter reads all pages and summary keeps up to three distinct share codes per item',async()=>{
  const paths:string[]=[];const items=await habitatItems(async path=>{paths.push(path);return {items:[{item_name:'lamp',star_code:'STAR'+paths.length}],pagination:{totalPages:2}};});expect(paths[1]).toContain('page=2');expect(paths[0]).toContain('habitat=1');expect(habitatSummary([...items,...items,{item_name:'lamp',star_code:'STAR3'},{item_name:'lamp',star_code:'STAR4'}])).toEqual([{item_name:'lamp',star_code:'STAR1、STAR2、STAR3'}]);
