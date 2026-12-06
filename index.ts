@@ -1,3 +1,4 @@
+import { createPlanetGachaCommands } from './gacha-commands.ts';
 import { createPlanetRedeemCommand } from './redeem-command.ts';
 import { isSystemHelpAlias, systemHelpReply } from '../system/help-command.ts';
 import { planetCommands } from './record-commands.ts';
@@ -16,9 +17,10 @@ export function createModule({ signal, hoyoTransport = fetch, groups }: {
   const records = planetCommands(Bun.env.LOTUS_PROFILE_DIR || undefined, signal, hoyoTransport);
   const redeem = createPlanetRedeemCommand(Bun.env.LOTUS_PROFILE_DIR || undefined, signal, hoyoTransport);
   const catalog = createCatalogCommands(signal);
+  const gacha = createPlanetGachaCommands(Bun.env.LOTUS_PROFILE_DIR || undefined, signal, hoyoTransport);
   const community = createCommunityCommands({ signal, profileDirectory: Bun.env.LOTUS_PROFILE_DIR || undefined, hoyoTransport, groups });
   return {
-    name: '@lotus-yunzai/planet', commands: {}, dispose: community.dispose,
+    name: '@lotus-yunzai/planet', commands: {}, dispose() { gacha.dispose(); community.dispose(); },
     async fallback(message, context) {
       const command = normalizePlanetCatalogMessage(message);
       if (isSystemHelpAlias(message)) return systemHelpReply();
@@ -30,6 +32,8 @@ export function createModule({ signal, hoyoTransport = fetch, groups }: {
       if (redemption !== undefined) return redemption;
       const record = await records.fallback?.(query, context);
       if (record !== undefined) return record;
+      const history = await gacha.fallback?.(query, context);
+      if (history !== undefined) return history;
       const info = await catalog.fallback?.(message, context);
       if (info !== undefined) return info;
       return community.fallback?.(message, context);

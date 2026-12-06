@@ -27,6 +27,10 @@
     "redeem": {
       "description": "星布谷地国服手动兑换码功能",
       "source": "plugins/planet/redeem-command.ts"
+    },
+    "gacha": {
+      "description": "星布谷地抽取记录查询、本地存档管理与卡池规则展示",
+      "source": "plugins/planet/gacha-commands.ts"
     }
   },
   "messages": {
@@ -185,7 +189,38 @@
     "redeem.changed": "检测到档案信息变更，已停止兑换。",
     "redeem.duplicate": "该兑换码已提交过，请勿重复操作。",
     "redeem.failed": "本次兑换失败，请稍后重试。",
-    "redeem.result": "档案{id} · {code}：{status}"
+    "redeem.result": "档案{id} · {code}：{status}",
+    "gacha.title": "星布谷地抽取记录",
+    "gacha.total": "累计 {count} 抽",
+    "gacha.empty": "暂无抽取记录",
+    "gacha.latest": "最近抽取",
+    "gacha.latestCount": "仅列最近 {count} 条，总统计含全部 {total} 条",
+    "gacha.date": "时间",
+    "gacha.item": "物品",
+    "gacha.quality": "品质",
+    "gacha.quantity": "数量",
+    "gacha.unknownItem": "未知物品(ID:{id}/槽位:{slot})",
+    "gacha.unknownQuality": "未知品质",
+    "gacha.guaranteeGap": "本地记录距上次保底目标已 {count} 抽",
+    "gacha.historyOnly": "官方记录可能延迟约1小时，当前统计仅限本地已保存记录",
+    "gacha.noArchive": "暂无本地抽取记录，请先发送 &更新抽卡记录 获取",
+    "gacha.confirm": "更新记录将建立临时游戏会话，可能导致正在游玩的客户端掉线。请本人在60秒内发送 &确认更新抽卡记录 档案{id}，勿替他人操作",
+    "gacha.confirmExpired": "确认已超时或无效，请先发送 &更新抽卡记录",
+    "gacha.busy": "当前已有更新任务正在进行，请稍后再试",
+    "gacha.pending": "正在读取抽取记录，请稍候",
+    "gacha.missing": "未找到档案 {id} 的本地记录或配置",
+    "gacha.changed": "卡池或账号状态已变化，请重新发起更新",
+    "gacha.failed": "获取或更新抽取记录失败，请稍后重试",
+    "gacha.unsupported": "当前功能暂不支持该操作或环境",
+    "gacha.unknownPool": "发现未知新卡池，请及时更新卡池配置",
+    "gacha.poolClosed": "该卡池已关闭",
+    "gacha.quality1": "优质",
+    "gacha.quality2": "珍稀",
+    "gacha.quality3": "特等",
+    "gacha.quality4": "奇迹",
+    "gacha.materialSummary": "累计获得材料 {count}",
+    "gacha.queryUsage": "发送 &抽卡记录 查询本地已保存的六池统计；发送 &更新抽卡记录 并按提示确认后可同步最新记录（需先绑定米游社凭据）",
+    "gacha.proxy": "更新抽取记录失败：当前协议需要通过宿主全局代理的 SOCKS5 UDP 转发游戏流量。请检查全局代理是否已配置且支持 SOCKS5 UDP（如 Mihomo 的 mixed 端口），纯 HTTP 代理端口暂不支持。"
   },
   "parameters": {
     "catalog.total": {
@@ -194,6 +229,29 @@
     "catalog.page": {
       "page": "page",
       "pages": "pages"
+    },
+    "gacha.total": {
+      "count": "count"
+    },
+    "gacha.latestCount": {
+      "count": "count",
+      "total": "total"
+    },
+    "gacha.unknownItem": {
+      "id": "id",
+      "slot": "slot"
+    },
+    "gacha.guaranteeGap": {
+      "count": "count"
+    },
+    "gacha.confirm": {
+      "id": "id"
+    },
+    "gacha.missing": {
+      "id": "id"
+    },
+    "gacha.materialSummary": {
+      "count": "count"
     }
   }
 }

@@ -15,7 +15,7 @@ test('native planet module combines help, preserves launch code and keeps unrela
   for (const input of ['&帮助','＆help','&社区帮助','p帮助','pphelp','planet帮助','#星布谷地帮助','#星布帮助','#杏鲍菇帮助','p社区帮助']) {
    expect(await mod.fallback?.(input,context)).toBe('点击查看帮助：\nhttps://www.lotusshared.cn/yunzai/');
   }
-  for (const input of ['&资料','＆居民','&图鉴','p资料','#星布资料','#星布战绩']) expect(await mod.fallback?.(input,context)).toContain('档案 1');
+  for (const input of ['&资料','＆居民','&图鉴','p资料','#星布资料','#星布战绩','&抽卡记录','＆抽取记录','planet抽卡记录','#星布抽卡记录','&更新抽卡记录','&确认更新抽卡记录']) expect(await mod.fallback?.(input,context)).toContain('档案 1');
   expect(await mod.fallback?.('&资料 档案2',context)).toContain('档案 2');
   expect(await mod.fallback?.('&菜谱 不存在的料理',context)).toBeDefined();
   for (const input of ['AT&T', '普通文字＆资料', '*资料', '%资料', '&&资料']) expect(await mod.fallback?.(input,context)).toBeUndefined();
