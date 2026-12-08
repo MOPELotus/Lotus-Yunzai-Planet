@@ -186,3 +186,13 @@ test('login refusal with failed renewal releases the code and a later login can 
  const doc=Bun.YAML.parse(await Bun.file(profileFile).text()) as any;doc.account.cookie='account_id=123; ltuid=123; cookie_token=relogged-cookie';await Bun.write(profileFile,Bun.YAML.stringify(doc));
  await runner.run();expect(writes).toBe(2);expect(receipts).toBe(1);
 }));
+
+test('default automatic scan merges public code source once and excludes source-expired static codes',()=>fixture(async({profiles,journal})=>{
+ const {planetLaunchCodes}=await import('./launch-code.ts');let reads=0;const writes:string[]=[];
+ const runner=createPlanetAutoRedeemRunner(profiles,async(url,init)=>{
+  if(url.hostname==='petiti-planet.holyfox.net'){reads++;expect(new Headers(init.headers).has('Cookie')).toBe(false);return Response.json({codes:[...planetLaunchCodes.map(row=>({code:row.code,status:'expired'})),{code:'NEWDISCOVERY',server:'cn'}]});}
+  if(url.hostname==='hyg-sdk-s.mihoyo.com'){writes.push(url.searchParams.get('cdkey')!);return Response.json({retcode:0,data:{}});}
+  return Response.json({retcode:0,data:{list:[role]}});
+ },{journal,wait:async()=>{},signal:new AbortController().signal,notify:async()=>{}});
+ await runner.run();await runner.run();expect(reads).toBe(1);expect(writes).toEqual(['NEWDISCOVERY']);
+}));

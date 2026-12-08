@@ -24,10 +24,10 @@ test('community state keys star codes by QQ, profile and actual game UID; subscr
  const directory=await mkdtemp(join(tmpdir(),'planet-community-'));
  try{const state=createCommunityState(directory);expect(state.reminders()).toEqual([]);state.setCode('100',1,'1234567','STAR1');expect(state.code('100',1,'1234567')).toBe('STAR1');expect(state.code('100',2,'1234567')).toBeUndefined();expect(state.code('100',1,'7654321')).toBeUndefined();expect(state.code('101',1,'1234567')).toBeUndefined();state.setReminder(149,7,'news',true);state.mark(149,7,'news','post-1');state.close();const next=createCommunityState(directory);expect(next.reminders()).toEqual([{bot:149,group_id:7,kind:'news'}]);expect(next.sent(149,7,'news','post-1')).toBe(true);next.setReminder(149,7,'news',false);expect(next.reminders()).toEqual([]);next.close();}finally{await rm(directory,{recursive:true,force:true});}
 });
-test('community query uses real endpoint result and no fallback mock; multiple records are one merged forward',async()=>{
- const directory=await mkdtemp(join(tmpdir(),'planet-community-')),abort=new AbortController();let path='';
- const module=createCommunityCommands({signal:abort.signal,directory,transport:async(url)=>{path=url.pathname+url.search;return Response.json({success:true,data:{items:[{id:1,item_name:'苹果',star_code:'STAR1'},{id:2,item_name:'竹笋',star_code:'STAR2'}]}});}});
- try{const reply=await module.fallback!('p寄售',{user_id:100} as never);expect(path).toBe('/api/shop/consignment/items?limit=200');expect(reply).toMatchObject({type:'forward',batchSize:30});expect(JSON.stringify(reply)).toContain('苹果');expect(JSON.stringify(reply)).toContain('竹笋');expect(await module.fallback!('#帮助',{} as never)).toBeUndefined();}finally{await module.dispose?.();abort.abort();await rm(directory,{recursive:true,force:true});}
+test('community query uses real endpoint result and returns one requested trade card without mock data',async()=>{
+ const directory=await mkdtemp(join(tmpdir(),'planet-community-')),abort=new AbortController();let path='';let captured:unknown;
+ const module=createCommunityCommands({signal:abort.signal,directory,renderShop:async(model)=>{captured=model;return [{png:Buffer.from('fixture')}] as never;},transport:async(url)=>{path=url.pathname+url.search;return Response.json({success:true,data:{items:[{id:1,item_name:'苹果',star_code:'STAR1'},{id:2,item_name:'竹笋',star_code:'STAR2'}]}});}});
+ try{const reply=await module.fallback!('p寄售',{user_id:100} as never);expect(path).toBe('/api/shop/consignment/items?limit=200');expect(reply).toBeDefined();expect(JSON.stringify(captured)).toContain('苹果');expect(JSON.stringify(captured)).toContain('竹笋');expect(await module.fallback!('#帮助',{} as never)).toBeUndefined();}finally{await module.dispose?.();abort.abort();await rm(directory,{recursive:true,force:true});}
 });
 test('community reminder changes require current group administrator; generic members cannot subscribe groups',async()=>{
  const directory=await mkdtemp(join(tmpdir(),'planet-community-')),abort=new AbortController(),module=createCommunityCommands({signal:abort.signal,directory});
@@ -62,10 +62,10 @@ test('community publishing uses verified profile role, never forwards cookies, a
 });
 
 test('symbol prefixes route community queries and help without consuming other games', async () => {
- const directory=await mkdtemp(join(tmpdir(),'planet-community-symbol-')),abort=new AbortController();let reads=0;
- const module=createCommunityCommands({signal:abort.signal,directory,transport:async()=>{reads++;return Response.json({success:true,data:{items:[{id:1,item_name:'苹果'}]}});}});
+ const directory=await mkdtemp(join(tmpdir(),'planet-community-symbol-')),abort=new AbortController();let reads=0;let captured:unknown;
+ const module=createCommunityCommands({signal:abort.signal,directory,renderShop:async(model)=>{captured=model;return [{png:Buffer.from('fixture')}] as never;},transport:async()=>{reads++;return Response.json({success:true,data:{items:[{id:1,item_name:'苹果'}]}});}});
  try {
-  for(const input of ['&寄售','＆寄售','#星布寄售']) {const reply=await module.fallback!(input,{user_id:100} as never);expect(JSON.stringify(reply)).toContain('苹果');}
+  for(const input of ['&寄售','＆寄售','#星布寄售']) {const reply=await module.fallback!(input,{user_id:100} as never);expect(reply).toBeDefined();expect(JSON.stringify(captured)).toContain('苹果');}
   expect(reads).toBe(3);
   expect(await module.fallback!('&社区帮助',{} as never)).toBe('点击查看帮助：\nhttps://www.lotusshared.cn/yunzai/');
   for(const input of ['AT&T寄售','*寄售','%寄售','普通文字＆寄售','&&寄售']) expect(await module.fallback!(input,{} as never)).toBeUndefined();

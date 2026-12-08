@@ -8,12 +8,12 @@ import { createTranslator } from '../../packages/i18n/index.ts';
 import catalog from './i18n/zh-CN.json';
 import { createPlanetRedeemSession } from './redeem-session.ts';
 import { isRedeemLoginRefusal } from '../../packages/hoyo-client/redeem-renew.ts';
-import { planetLaunchCodes } from './launch-code.ts';
+import { createPlanetCodeReader } from './code-sources.ts';
 
 const t = createTranslator('planet', catalog.messages);
 type Profiles = Pick<ReturnType<typeof createProfileStore>, 'accountContext' | 'saveRefreshedCredentials' | 'saveRoles' | 'planetRedeemSettings' | 'listPlanetRedeemProfiles'>;
 type Profile = { readonly qq: string; readonly profileId: number };
-type Code = { readonly code: string; readonly expiresAt?: number; readonly source: string };
+type Code = { readonly code: string; readonly expiresAt?: number; readonly source: string; readonly status?: string };
 
 export function createPlanetAutoRedeemRunner(profiles: Profiles, transport: HoyoTransport, options: {
   readonly journal: string;
@@ -27,12 +27,13 @@ export function createPlanetAutoRedeemRunner(profiles: Profiles, transport: Hoyo
   const blocked = new Map<string, { revision: string; until: number }>(), now = options.now ?? Date.now;
   const wait = options.wait ?? ((milliseconds: number, signal: AbortSignal) => delay(milliseconds, undefined, { signal }));
   let running: Promise<void> | undefined;
+  const readCodes = createPlanetCodeReader(transport, now);
   function available(entry: Code) {
-    return isRedeemCode(entry.code) && Boolean(entry.source) &&
+    return entry.status !== 'expired' && entry.status !== 'pending' && isRedeemCode(entry.code) && Boolean(entry.source) &&
       (entry.expiresAt === undefined || Number.isFinite(entry.expiresAt) && now() < entry.expiresAt);
   }
   async function scan() {
-    const codes = [...new Map((options.codes?.() ?? planetLaunchCodes).filter(available)
+    const codes = [...new Map((options.codes?.() ?? await readCodes(options.signal)).filter(available)
       .map(entry => [entry.code.toLowerCase(), entry] as const)).values()];
     if (!codes.length) return;
     const subscribers = await profiles.listPlanetRedeemProfiles(options.signal);

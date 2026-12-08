@@ -10,7 +10,7 @@ import { createCommunityApi, officialInvite, row, string, type CommunityRow } fr
 import { createCommunityState, type ReminderKind } from './community-state.ts';
 import { segment } from '../../lib/messages.ts';
 import { vegetableTickets, vegetablePrices, habitatItems, habitatSummary } from './community-market.ts';
-import { shopPage, vegetablePage } from './shop-page.ts';
+import { shopPage, vegetablePage, tradePage } from './shop-page.ts';
 import catalog from './i18n/zh-CN.json';
 const translate = createTranslator('planet', catalog.messages);
 const communityText = (key:string, data?:Record<string,string|number>) => translate(`community.${key}`,data);
@@ -140,6 +140,12 @@ export function createCommunityCommands(options:{signal:AbortSignal;directory?:s
       const path=listPaths[kind as keyof typeof listPaths];if(!path)return communityText('invalid');
       let list=kind==='菜价'?await vegetableTickets(p=>api.get(p,signal)):kind==='商店'&&argument==='小栖地相关'?await habitatItems(p=>api.get(p,signal)):rows(await api.get(path,signal));
       if(kind==='商店'&&argument==='小栖地相关')return forward(`${title} · ${communityText('source')}`,habitatSummary(list).map(lines));
+      if(kind==='寄售'||kind==='求购'){
+        const model=tradePage(list,argument,title,communityText('source'),{code:communityText('starCode'),author:communityText('author'),price:communityText('price'),count:communityText('count'),note:communityText('note')});
+        if(!model.entries.length)return communityText('empty',{title});
+        const render=options.renderShop??(await import('./catalog-card.ts')).renderCatalogCards;
+        const images=await render(model,signal);return images[0]?segment.image(images[0].png):communityText('empty',{title});
+      }
       if(kind==='商店'){
         const model=shopPage(list,argument,title,communityText('source'),communityText('starCode'),communityText('item'),communityText('author'));
         if(!model.entries.length)return communityText('empty',{title});

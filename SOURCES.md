@@ -62,7 +62,9 @@ Petitopia/Planet-Plugin 固定提交 94736935737287bd57da6a95bdc0384f1360a9f0 �
 
 #### 在线只读验证说明
 
-- 正式 Bun/TS 完整模块已于 `2026-12-06` 完成在线只读验证，成功读取当前 6 个卡池共 34 条记录（名称、品质、槽位与数量逐条匹配），读后即断开会话且未刷新源凭据；当前代码尚未部署生产，未在生产环境运行。
+- 正式 Bun/TS 完整模块已于 `2026-12-06` 完成在线只读验证，成功读取当前 6 个卡池共 34 条记录（名称、品质、槽位与数量逐条匹配），读后即断开会话且未刷新源凭据。
+
+- **已正式部署**：当前代码已部署至生产环境，支持 Bun/TS 独立登录读取本人国服六池抽卡记录，查询本地历史记录无需联网。
 
 #### 仅作参考对照的外部项目
 
@@ -72,3 +74,11 @@ Petitopia/Planet-Plugin 固定提交 94736935737287bd57da6a95bdc0384f1360a9f0 �
 
 - 星布谷地相关游戏资产、文案及协议结构的知识产权均归米哈游所有。
 - 本次新增的抽取记录协议代码为独立实现，未包含任何个人 Cookie、SToken、设备 ID、个人抓包数据或原始客户端文件，仅保留与个人无关的固定协议数值。
+
+
+### Petitopia/Planet-Plugin（寄售/求购与第三方兑换码来源适配）
+
+- **上游仓库**：`Petitopia/Planet-Plugin`（`main` 分支，提交 `e81dc0e70d8042838cb5fa6e02df979ac0339cd7`）
+- **许可证**：AGPL-3.0
+- **参考文件**：`dist/apps/trade.js`、`dist/lib/sources/adapters/holyfox.js`、`dist/lib/sources/manager.js`、`dist/model/catalog.js`
+- **适配说明**：基于上述文件的逻辑与数据结构为 Lotus-Yunzai-Planet 进行 TypeScript 适配实现，非整仓移植；其中兑换码第三方接口 `https://petiti-planet.holyfox.net/api/codes` 仅作只读拉取（不携带 Cookie 或用户凭据），不冒称官方验证。

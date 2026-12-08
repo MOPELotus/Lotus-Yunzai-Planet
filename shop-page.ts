@@ -26,3 +26,18 @@ export function vegetablePage(rows: readonly CommunityRow[], argument: string, t
   const total=entries.length,pages=Math.max(1,Math.ceil(total/30)),page=Math.min(pages,Math.max(1,Number.isSafeInteger(requested)?requested:1));
   return {title,source,detailed:false,entries:entries.slice((page-1)*30,page*30),pagination:{page,pages,total}};
 }
+
+export function tradePage(rows: readonly CommunityRow[], argument: string, title: string, source: string, labels: { code: string; author: string; price: string; count: string; note: string }): CatalogModel {
+  const parsed = /^(\d+)(?:\s+(.+))?$/u.exec(argument);
+  const requested = Number(parsed?.[1] ?? 1), keyword = (parsed ? parsed[2] ?? '' : argument).trim();
+  const entries: CatalogEntry[] = rows.flatMap(row => {
+    const name = string(row.itemName ?? row.item_name).trim();
+    if (!name || keyword && !name.includes(keyword)) return [];
+    const fields = [[labels.code, string(row.starCode ?? row.star_code)], [labels.author, string(row.authorName ?? row.author_name)],
+      [labels.count, string(row.count ?? row.item_count)], [labels.price, string(row.price)], [labels.note, string(row.note ?? row.description)]] as const;
+    return [{ name, fields: fields.filter(([, value]) => value !== '') }];
+  });
+  const total = entries.length, pages = Math.max(1, Math.ceil(total / 4));
+  const page = Math.min(pages, Math.max(1, Number.isSafeInteger(requested) ? requested : 1));
+  return { title, source, detailed: true, entries: entries.slice((page - 1) * 4, page * 4), pagination: { page, pages, total } };
+}

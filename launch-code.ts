@@ -12,8 +12,8 @@ export const planetLaunchCodes: readonly { readonly code: string; readonly expir
   ...['XBGDKLxhs', 'XBGDdyHAO'].map(code => ({ code, source: 'https://petiti-planet.holyfox.net/api/codes' })),
 ];
 
-export function planetLaunchMessages(now: number) {
-  const available = planetLaunchCodes.filter(entry => entry.expiresAt === undefined || now < entry.expiresAt);
+export function planetLaunchMessages(now: number, codes: readonly { readonly code: string; readonly source: string; readonly expiresAt?: number; readonly status?: string }[] = planetLaunchCodes) {
+  const available = codes.filter(entry => entry.status !== 'expired' && entry.status !== 'pending' && (entry.expiresAt === undefined || now < entry.expiresAt));
   const expired = available.length === 0;
   return {
     expired,
@@ -29,8 +29,8 @@ export function planetLaunchMessages(now: number) {
   };
 }
 
-export function planetLaunchCodeReply(message: string, now = Date.now()) {
+export function planetLaunchCodeReply(message: string, now = Date.now(), codes?: Parameters<typeof planetLaunchMessages>[1]) {
   if (!/^(?:[&＆]|#星布谷地|#星布|#杏鲍菇|p|pp|planet)(?:公测)?(?:兑换码|code)$/iu.test(message.trim())) return;
-  const { expired, messages } = planetLaunchMessages(now);
+  const { expired, messages } = planetLaunchMessages(now, codes);
   return expired ? messages.join('\n') : { type: 'forward' as const, nodes: messages };
 }

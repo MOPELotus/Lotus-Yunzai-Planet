@@ -4,7 +4,7 @@
   "branch": "main",
   "license": "AGPL-3.0",
   "licenseFile": "LICENSE",
-  "reviewedHead": "94736935737287bd57da6a95bdc0384f1360a9f0",
+  "reviewedHead": "e81dc0e70d8042838cb5fa6e02df979ac0339cd7",
   "adoptedHead": "57cc3c345f3f3b0296ebd9cbd9870e0113ab79d1",
   "adoption": "scoped-adaptation",
   "scopes": [
@@ -25,8 +25,8 @@
         "catalog-card.ts"
       ],
       "localSha256": {
-        "catalog.ts": "c5c6b4ced12c666c8b8fb61def03a4775df525a248d4eb2644027dd18e23ec2a",
-        "catalog-card.ts": "0cd08a40923ac40c311d1facf49d1213cf933a4725f9f5869273e3dd3e8ce51f"
+        "catalog.ts": "6a3ba43f68f6528133d739ae8769e1fa96862ab2bf0a9cb5647e25ef602d258e",
+        "catalog-card.ts": "bfc674aa78f0be6c81bfe0a0c4f96b3d896d5bc69251c81fd14a6b9784a0954d"
       }
     },
     {
@@ -50,7 +50,7 @@
         "community-state.ts"
       ],
       "localSha256": {
-        "community.ts": "79f20321733a1dbfe229eaf8fd800e73ffc0cbf8a809a4afd9343cb7c205ae82",
+        "community.ts": "f9867ff29365c4cc863d1273c3dfcb61c940341cb2489a55cd90f09241a5e80e",
         "community-api.ts": "b4706e98f40949abe18a5ab6a4daad1bac5a5495cf6e56a30db611c86a950d2b",
         "community-state.ts": "7d0e21b3d20fa80a821986983941f0450b866615c397e988666c88b5d8aa0e35"
       }
@@ -67,9 +67,9 @@
         "launch-code.ts"
       ],
       "localSha256": {
-        "catalog.ts": "c5c6b4ced12c666c8b8fb61def03a4775df525a248d4eb2644027dd18e23ec2a",
-        "community.ts": "79f20321733a1dbfe229eaf8fd800e73ffc0cbf8a809a4afd9343cb7c205ae82",
-        "launch-code.ts": "e921f0aecabfa789b1089b8d187596cd9702fc5a94354ebc4caaa09ea77dc293"
+        "catalog.ts": "6a3ba43f68f6528133d739ae8769e1fa96862ab2bf0a9cb5647e25ef602d258e",
+        "community.ts": "f9867ff29365c4cc863d1273c3dfcb61c940341cb2489a55cd90f09241a5e80e",
+        "launch-code.ts": "2cfb7efae01c90271a1183e60f014bb7651813747a06caa2635f2a1193e107f0"
       }
     },
     {
@@ -84,8 +84,8 @@
         "catalog-card.ts"
       ],
       "localSha256": {
-        "shop-page.ts": "6bcaac7f96a3f0685b5d04bbd5631e08dcf4a1d77b11dd32589a981b9bd6e213",
-        "community.ts": "f9a4e2c8a5768d038d0f905f6b09f5f07c9236e1a52c389bc909a1942f5dab73",
+        "shop-page.ts": "2937614578aa55050d0dcf656eaa46656f65fd3ed83c87f570444cc96b54a6b4",
+        "community.ts": "f9867ff29365c4cc863d1273c3dfcb61c940341cb2489a55cd90f09241a5e80e",
         "catalog-card.ts": "bfc674aa78f0be6c81bfe0a0c4f96b3d896d5bc69251c81fd14a6b9784a0954d"
       }
     },
@@ -102,8 +102,8 @@
         "community.ts"
       ],
       "localSha256": {
-        "shop-page.ts": "4257ac52b1408d4499e046d46feac9938c9f6d0254990fc5341929c56cd66aab",
-        "community.ts": "2a5a528da3fc8737b2f92aa1c0134cd01c1d80b63b8d2a4dc5d7d5ec60396b5e"
+        "shop-page.ts": "2937614578aa55050d0dcf656eaa46656f65fd3ed83c87f570444cc96b54a6b4",
+        "community.ts": "f9867ff29365c4cc863d1273c3dfcb61c940341cb2489a55cd90f09241a5e80e"
       }
     },
     {
@@ -121,11 +121,47 @@
       ],
       "localSha256": {
         "community-market.ts": "3195d4bb440fc4a114dc933eb7ac9d082280c3b7444a13b6e14629d0ec5586ca",
-        "community.ts": "f4d317d5bd2de4ba4e0bdd1ce2bb5f523e212fdd4c8a821c54aac570accc107c",
-        "shop-page.ts": "98d1689c16f13158a9e901f58232f8c2ec14bf75624935b1295a820626cc6855"
+        "community.ts": "f9867ff29365c4cc863d1273c3dfcb61c940341cb2489a55cd90f09241a5e80e",
+        "shop-page.ts": "2937614578aa55050d0dcf656eaa46656f65fd3ed83c87f570444cc96b54a6b4"
       },
       "evidence": "internal/upstream-sync/20261206-noon/planet-diff",
       "description": "Petitopia/Planet-Plugin 固定提交 94736935737287bd57da6a95bdc0384f1360a9f0 增量；适用范围：Lotus-Yunzai 菜价查询分页与多作物解析、商店「&商店 小栖地相关」筛选（未新增独立小栖地资料页，上游 getHabitats 仅声明未接命令）。"
+    },
+    {
+      "id": "community-trade-card",
+      "sourceSha": "e81dc0e70d8042838cb5fa6e02df979ac0339cd7",
+      "sourcePaths": [
+        "dist/apps/trade.js"
+      ],
+      "localPaths": [
+        "community.ts",
+        "shop-page.ts"
+      ],
+      "localSha256": {
+        "community.ts": "f9867ff29365c4cc863d1273c3dfcb61c940341cb2489a55cd90f09241a5e80e",
+        "shop-page.ts": "2937614578aa55050d0dcf656eaa46656f65fd3ed83c87f570444cc96b54a6b4"
+      }
+    },
+    {
+      "id": "redeem-code-source-merge",
+      "sourceSha": "e81dc0e70d8042838cb5fa6e02df979ac0339cd7",
+      "sourcePaths": [
+        "dist/lib/sources/adapters/holyfox.js",
+        "dist/lib/sources/manager.js",
+        "dist/model/catalog.js"
+      ],
+      "localPaths": [
+        "code-sources.ts",
+        "launch-code.ts",
+        "auto-redeem.ts",
+        "index.ts"
+      ],
+      "localSha256": {
+        "code-sources.ts": "be07799ed4a786f4a822cc8c6d1f7ded7327f17bed17984251fff2216b58c4bd",
+        "launch-code.ts": "2cfb7efae01c90271a1183e60f014bb7651813747a06caa2635f2a1193e107f0",
+        "auto-redeem.ts": "d7a9926aa246e72b77418d81eb734445960ebe05616769ecc60bd8e40394309c",
+        "index.ts": "353b23174ccd5f9c899593c8cdf80fac5fbf7e230dedc43ad6a13868470db907"
+      }
     }
   ],
   "resources": {

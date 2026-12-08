@@ -5,6 +5,7 @@ import { planetCommands } from './record-commands.ts';
 import { createCatalogCommands, normalizePlanetCatalogMessage } from './catalog.ts';
 import { createCommunityCommands } from './community.ts';
 import { planetLaunchCodeReply } from './launch-code.ts';
+import { createPlanetCodeReader } from './code-sources.ts';
 import type { HoyoTransport } from '../../packages/hoyo-client/credentials.ts';
 import type { CommandModule } from '../../lib/commands.ts';
 import type { GroupTransport } from '../../lib/adapters/onebot-groups.ts';
@@ -14,6 +15,7 @@ export function createModule({ signal, hoyoTransport = fetch, groups }: {
   readonly hoyoTransport?: HoyoTransport;
   readonly groups?: GroupTransport;
 }): CommandModule & { dispose(): void } {
+  const readCodes = createPlanetCodeReader(hoyoTransport);
   const records = planetCommands(Bun.env.LOTUS_PROFILE_DIR || undefined, signal, hoyoTransport);
   const redeem = createPlanetRedeemCommand(Bun.env.LOTUS_PROFILE_DIR || undefined, signal, hoyoTransport);
   const catalog = createCatalogCommands(signal);
@@ -24,7 +26,8 @@ export function createModule({ signal, hoyoTransport = fetch, groups }: {
     async fallback(message, context) {
       const command = normalizePlanetCatalogMessage(message);
       if (isSystemHelpAlias(message)) return systemHelpReply();
-      const launch = planetLaunchCodeReply(message);
+      const launch = /^(?:公测)?(?:兑换码|code)$/iu.test(command ?? '')
+        ? planetLaunchCodeReply(message, Date.now(), await readCodes(signal)) : undefined;
       if (launch !== undefined) return launch;
       const query = command === undefined ? message : /^名片(?:\s|$)/u.test(command)
         ? '#星布谷地资料' + command.slice(2) : '#星布谷地' + command;
