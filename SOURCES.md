@@ -82,3 +82,7 @@ Petitopia/Planet-Plugin 固定提交 94736935737287bd57da6a95bdc0384f1360a9f0 �
 - **许可证**：AGPL-3.0
 - **参考文件**：`dist/apps/trade.js`、`dist/lib/sources/adapters/holyfox.js`、`dist/lib/sources/manager.js`、`dist/model/catalog.js`
 - **适配说明**：基于上述文件的逻辑与数据结构为 Lotus-Yunzai-Planet 进行 TypeScript 适配实现，非整仓移植；其中兑换码第三方接口 `https://petiti-planet.holyfox.net/api/codes` 仅作只读拉取（不携带 Cookie 或用户凭据），不冒称官方验证。
+
+### 参考来源
+
+本功能参考了 Petitopia/Planet-Plugin（main 分支固定 SHA `e8d44a7d26199062a8c278f36c5a222345781bac`，AGPL-3.0）中的 `dist/apps/news.js`，采用默认三条与启订后新资讯行为，Lotus-Yunzai 按机器人和群独立持久化基线与去重，不整仓移植。

@@ -44,8 +44,8 @@ test('community rankings flatten grouped live API schema and expose species size
 });
 test('community reminder subscriptions isolate failed groups and deduplicate already attempted sends',async()=>{
  const directory=await mkdtemp(join(tmpdir(),'planet-community-')),abort=new AbortController(),sent:number[]=[];
- const state=createCommunityState(directory);state.setReminder(149,7,'news',true);state.setReminder(149,8,'news',true);state.close();
- const module=createCommunityCommands({signal:abort.signal,directory,transport:async()=>Response.json({retcode:0,data:{list:[{post:{post_id:'123',subject:'Fixture'}}]}}),groups:{onlineBots:()=>[149],async listGroups(){return [];},async sendGroup(_bot,group){sent.push(group);if(group===7)throw Error('fixture disconnect');return 42;},async deleteMessage(){}}});
+ const state=createCommunityState(directory);state.setReminder(149,7,'news',true);state.setReminder(149,8,'news',true);state.setNewsSince(149,7,1000);state.setNewsSince(149,8,1000);state.close();
+ const module=createCommunityCommands({signal:abort.signal,directory,transport:async()=>Response.json({retcode:0,data:{list:[{post:{post_id:'123',subject:'Fixture',created_at:2}}]}}),groups:{onlineBots:()=>[149],async listGroups(){return [];},async sendGroup(_bot,group){sent.push(group);if(group===7)throw Error('fixture disconnect');return 42;},async deleteMessage(){}}});
  try{await module.runReminders();await module.runReminders();expect(sent).toEqual([7,8]);}finally{module.dispose();abort.abort();await rm(directory,{recursive:true,force:true});}
 });
 test('community publishing uses verified profile role, never forwards cookies, and preserves explicit quantity/price order',async()=>{
@@ -87,4 +87,36 @@ test('team joining needs a verified role but no star code, batch shop isolates i
   await module.fallback!('&星空码 STAR42',{user_id:42} as never);
   const reply=String(await module.fallback!('&商店 发布 apple bad pear apple',{user_id:42} as never));expect(requests.slice(1).map(r=>r.body.itemName)).toEqual(['apple','bad','pear']);expect(reply).toContain('apple');expect(reply).toContain('bad');expect(reply).toContain('pear');
  }finally{module.dispose();abort.abort();await rm(directory,{recursive:true,force:true});}
+});
+
+
+test('news queries share three-item deduplicated default across official hot guide and combined commands',async()=>{
+ const abort=new AbortController(),module=createCommunityCommands({signal:abort.signal,transport:async()=>Response.json({retcode:0,data:{list:Array.from({length:5},(_,i)=>({post:{post_id:String(i),subject:'Fixture'+i}}))}})});
+ try{for(const command of ['&公告','&热帖','&攻略帖','&资讯']){const reply=await module.fallback!(command,{} as never);if(!reply||typeof reply!=='object'||!('type' in reply)||reply.type!=='forward')throw Error('expected news forward reply');expect(reply.nodes).toHaveLength(3);}}finally{module.dispose();abort.abort();}
+});
+test('news subscription baseline persists across restart, excludes pre-subscription posts and isolates groups',async()=>{
+ const directory=await mkdtemp(join(tmpdir(),'planet-news-since-'));let now=10_000;const sent:{group:number,text:unknown}[]=[];
+ const groups={onlineBots:()=>[149],async listGroups(){return [];},async sendGroup(_bot:number,group:number,text:unknown){sent.push({group,text});return 42;},async deleteMessage(){}};
+ let posts=[{post:{post_id:'old',subject:'Old',created_at:9}}];
+ const create=()=>{const abort=new AbortController();return {abort,module:createCommunityCommands({signal:abort.signal,directory,now:()=>now,groups,transport:async()=>Response.json({retcode:0,data:{list:posts}})})};};
+ const context=(group:number)=>({user_id:100,self_id:149,group_id:group,isMaster:true});let current=create();
+ try{
+  await current.module.fallback!('&提醒 开资讯',context(7) as never);now=20_000;posts.push({post:{post_id:'between',subject:'Between',created_at:15}});
+  await current.module.fallback!('&提醒 开资讯',context(8) as never);await current.module.runReminders();expect(sent.map(x=>x.group)).toEqual([7]);
+  current.module.dispose();current.abort.abort();current=create();await current.module.runReminders();expect(sent).toHaveLength(1);
+  posts.push({post:{post_id:'new',subject:'New',created_at:21}});await current.module.runReminders();expect(sent.map(x=>x.group)).toEqual([7,7,8]);
+  await current.module.fallback!('&提醒 关资讯',context(7) as never);now=30_000;await current.module.fallback!('&提醒 开资讯',context(7) as never);
+  posts.push({post:{post_id:'off-gap',subject:'OffGap',created_at:25}});await current.module.runReminders();expect(sent.map(x=>x.group)).toEqual([7,7,8,8]);
+ }finally{current.module.dispose();current.abort.abort();await rm(directory,{recursive:true,force:true});}
+});
+test('legacy news subscriptions initialize baseline silently and missing publish timestamps are not pushed',async()=>{
+ const directory=await mkdtemp(join(tmpdir(),'planet-news-legacy-')),abort=new AbortController();const state=createCommunityState(directory);state.setReminder(149,7,'news',true);state.close();const sent:unknown[]=[];let posts=[{post:{post_id:'old',subject:'Old',created_at:9}}];
+ const module=createCommunityCommands({signal:abort.signal,directory,now:()=>10_000,transport:async()=>Response.json({retcode:0,data:{list:posts}}),groups:{onlineBots:()=>[149],async listGroups(){return [];},async sendGroup(_bot,_group,text){sent.push(text);return 42;},async deleteMessage(){}}});
+ try{await module.runReminders();expect(sent).toEqual([]);posts.push({post:{post_id:'unknown',subject:'Unknown'}} as never);await module.runReminders();expect(sent).toEqual([]);posts.push({post:{post_id:'fresh',subject:'Fresh',created_at:11}});await module.runReminders();expect(sent).toHaveLength(1);}finally{module.dispose();abort.abort();await rm(directory,{recursive:true,force:true});}
+});
+
+test('news watermark survives general sent pruning and accepts distinct posts in the same second',async()=>{
+ const directory=await mkdtemp(join(tmpdir(),'planet-news-prune-')),abort=new AbortController();const state=createCommunityState(directory);state.setReminder(149,7,'news',true);state.setNewsSince(149,7,1000);state.close();let posts=[{post:{post_id:'one',subject:'One',created_at:2}}];const sent:unknown[]=[];
+ const module=createCommunityCommands({signal:abort.signal,directory,transport:async()=>Response.json({retcode:0,data:{list:posts}}),groups:{onlineBots:()=>[149],async listGroups(){return [];},async sendGroup(_bot,_group,text){sent.push(text);return 42;},async deleteMessage(){}}});
+ try{await module.runReminders();expect(sent).toHaveLength(1);const {Database}=await import('bun:sqlite');const bulk=new Database(join(directory,'community.sqlite'));bulk.exec("WITH RECURSIVE seq(x) AS (VALUES(0) UNION ALL SELECT x+1 FROM seq WHERE x<10009) INSERT INTO sent SELECT 149,8,'activity',CAST(x AS TEXT) FROM seq");bulk.close();const prune=createCommunityState(directory);prune.prune();expect(prune.sent(149,7,'news','one')).toBe(false);prune.close();await module.runReminders();expect(sent).toHaveLength(1);posts.push({post:{post_id:'two',subject:'Two',created_at:2}});await module.runReminders();expect(sent).toHaveLength(2);}finally{module.dispose();abort.abort();await rm(directory,{recursive:true,force:true});}
 });

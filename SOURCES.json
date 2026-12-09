@@ -4,7 +4,7 @@
   "branch": "main",
   "license": "AGPL-3.0",
   "licenseFile": "LICENSE",
-  "reviewedHead": "e81dc0e70d8042838cb5fa6e02df979ac0339cd7",
+  "reviewedHead": "e8d44a7d26199062a8c278f36c5a222345781bac",
   "adoptedHead": "57cc3c345f3f3b0296ebd9cbd9870e0113ab79d1",
   "adoption": "scoped-adaptation",
   "scopes": [
@@ -50,10 +50,11 @@
         "community-state.ts"
       ],
       "localSha256": {
-        "community.ts": "f9867ff29365c4cc863d1273c3dfcb61c940341cb2489a55cd90f09241a5e80e",
+        "community.ts": "e7c284b4d3959cc308bf6098c8f67f1006cdfa68a9f87004bc9072577b691cf7",
         "community-api.ts": "b4706e98f40949abe18a5ab6a4daad1bac5a5495cf6e56a30db611c86a950d2b",
-        "community-state.ts": "7d0e21b3d20fa80a821986983941f0450b866615c397e988666c88b5d8aa0e35"
-      }
+        "community-state.ts": "020d5682d0c66435d7ac54fbac34d0f68f76371ad02054d1f0a70566084522be"
+      },
+      "sourceSha": "e8d44a7d26199062a8c278f36c5a222345781bac"
     },
     {
       "id": "command-prefix",
