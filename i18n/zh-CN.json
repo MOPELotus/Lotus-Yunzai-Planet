@@ -31,6 +31,10 @@
     "gacha": {
       "description": "星布谷地抽取记录查询、本地存档管理与卡池规则展示",
       "source": "plugins/planet/gacha-commands.ts"
+    },
+    "gacha.error": {
+      "description": "抽卡更新失败诊断",
+      "source": "gacha-commands.ts"
     }
   },
   "messages": {
@@ -229,7 +233,24 @@
     "gacha.noFeatured": "当前已存记录中暂无彩色奇迹或金色特等结果",
     "gacha.drawInterval": "间隔抽数",
     "gacha.sinceFeatured": "距最近一次彩/金已抽 {count} 次",
-    "gacha.intervalNote": "间隔仅计相邻可核对已存彩/金结果，非保底或继承规则。"
+    "gacha.intervalNote": "间隔仅计相邻可核对已存彩/金结果，非保底或继承规则。",
+    "gacha.error.login-required": "登录状态无效，请使用 #扫码登录{profileId} 重新登录",
+    "gacha.error.role-missing": "当前档案未检测到该游戏角色信息，无法同步",
+    "gacha.error.auth-failed": "认证未通过，请稍后重试",
+    "gacha.error.network": "网络连接异常中断，请检查网络后重试",
+    "gacha.error.timeout": "请求官方接口超时，请稍后重新发起",
+    "gacha.error.service": "官方服务暂不可用或正在维护，请稍后重试",
+    "gacha.error.rate-limited": "请求过于频繁，请稍后重试",
+    "gacha.error.risk": "触发风控或安全验证，请暂勿频繁尝试",
+    "gacha.error.profile-changed": "档案绑定的角色信息发生变动，请重新发起更新",
+    "gacha.error.data-invalid": "返回数据或协议格式不匹配，已记录诊断信息",
+    "gacha.error.storage": "本地数据读取或保存失败，若持续出现请联系维护者排查",
+    "gacha.error.proxy": "更新所需的网络代理或通道不可用，请检查网络配置",
+    "gacha.error.busy": "已有相同的更新任务正在执行中，请勿重复操作",
+    "gacha.error.unsupported": "当前游戏版本或所选区服暂不支持",
+    "gacha.error.render": "记录图片生成失败，可稍后重新尝试查询本地记录",
+    "gacha.error.api-rejected": "官方接口拒绝了本次请求，已记录返回错误码",
+    "gacha.error.unknown": "更新过程未完成，已记录异常诊断信息"
   },
   "parameters": {
     "catalog.total": {

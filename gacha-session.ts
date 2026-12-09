@@ -1,3 +1,4 @@
+import { gachaDiagnosticStage, gachaDiagnosticResult } from '../../packages/hoyo-client/gacha-diagnostics.ts';
 import { createHmac, randomUUID } from 'node:crypto';
 import { isIPv4 } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -72,7 +73,7 @@ export async function readPlanetSessionHistory(context: ProfileAccountContext, r
     const timeout = AbortSignal.any([signal, AbortSignal.timeout(20000)]);
     let response: Response;
     try { response = await options.transport(url, { method: encoded === undefined ? 'GET' : 'POST', headers, body: encoded, signal: timeout, redirect: 'error', credentials: 'omit', readRetry: false }); }
-    catch { signal.throwIfAborted(); return fail(timeout.aborted ? 'timeout' : 'network'); }
+    catch (error) { signal.throwIfAborted(); return fail(timeout.aborted ? 'timeout' : 'network',error); }
     const challenge = response.headers.get('x-rpc-aigis')?.trim();
     if (challenge && challenge !== '{}') { await response.body?.cancel().catch(() => undefined); return fail('risk'); }
     if (!response.ok || Number(response.headers.get('Content-Length')) > 3 * 1024 * 1024 || !response.body) { await response.body?.cancel().catch(() => undefined); return fail('network'); }
@@ -89,7 +90,7 @@ export async function readPlanetSessionHistory(context: ProfileAccountContext, r
     const raw = await request(url, body, source); let payload: unknown;
     try { payload = JSON.parse(raw.toString('utf8')); }
     catch (error) { if (error instanceof PlanetSessionError || signal.aborted) throw error; return fail('protocol'); }
-    const result = object(payload); if (result.retcode !== 0) return fail('auth'); return object(result.data);
+    const result = object(payload); gachaDiagnosticResult(result.retcode); if (result.retcode !== 0) return fail('auth'); return object(result.data);
   }
   try {
     const qr = await json(new URL('createQRLogin', passportBase), {});
@@ -118,10 +119,12 @@ export async function readPlanetSessionHistory(context: ProfileAccountContext, r
     const gate = decodeSignedGate(b64(bytes(region, 37).toString('ascii')), b64(bytes(region, 38).toString('ascii'))), port = number(region, 2);
     if (!isIPv4(gate) || port < 1 || port > 65535) return fail('protocol');
     const initial = ec2bPad(b64(bytes(region, 39).toString('ascii')));
+    gachaDiagnosticStage('game-connect');
     await check(); const datagrams = await (options.datagrams ? options.datagrams(gate, port, signal) : socksGameDatagrams(gate, port, proxyUrl!, signal));
     peer = new PlanetKcpPeer(datagrams, initial, signal); await peer.connect(); await check();
+    gachaDiagnosticStage('game-login');
     const tokenResponse = await peer.request(101, encodeFields([[1, combo.account_type as number], [2, aid], [3, combo.combo_token as string], [7, 3], [11, 1], [12, 1]]), 102);
-    if (number(tokenResponse, 1) !== 0) return fail('auth');
+    gachaDiagnosticResult(number(tokenResponse, 1)); if (number(tokenResponse, 1) !== 0) return fail('auth');
     if (number(tokenResponse, 3) !== Number(role.uid) || bytes(tokenResponse, 7).toString() !== aid) return fail('identity');
     if (number(tokenResponse, 27)) return fail('unsupported-build');
     const sessionKey = b64(bytes(tokenResponse, 25).toString('ascii')); if (sessionKey.length !== 4096) return fail('protocol'); peer.key.fill(0); peer.key = sessionKey;
@@ -130,13 +133,14 @@ export async function readPlanetSessionHistory(context: ProfileAccountContext, r
     const extra = tokenResponse.get(14); if (extra) login.push([22, bytes(tokenResponse, 14)]);
     let sdkData: Record<string, unknown> = {}; try { sdkData = object(JSON.parse(String(combo.data ?? '{}'))); } catch { return fail('protocol'); }
     if (typeof sdkData.age_status === 'number' && Number.isSafeInteger(sdkData.age_status) && sdkData.age_status >= 0) login.push([42, sdkData.age_status]);
-    await check(); const loggedIn = await peer.request(103, encodeFields(login.sort((a, b) => a[0] - b[0])), 104); if (number(loggedIn, 1) !== 0) return fail('auth');
+    await check(); const loggedIn = await peer.request(103, encodeFields(login.sort((a, b) => a[0] - b[0])), 104); gachaDiagnosticResult(number(loggedIn,1)); if (number(loggedIn, 1) !== 0) return fail('auth');
+    gachaDiagnosticStage('history-read');
     const output: PlanetSessionHistory[] = [];
     for (const poolId of new Set(poolIds)) {
       const rows: PlanetHistoryRow[] = [], cursors = new Set<string>(), records = new Set<string>(); let cursor = '';
       for (let page = 0; page < 500; page++) {
         await check(); const response = await peer.request(11410, encodeFields([[1, poolId], [2, cursor]]), 11411);
-        if (number(response, 1) !== 0 || number(response, 2) !== poolId) return fail('protocol');
+        gachaDiagnosticResult(number(response,1)); if (number(response, 1) !== 0 || number(response, 2) !== poolId) return fail('protocol');
         let parsed: unknown; try { parsed = JSON.parse(bytes(response, 4).toString('utf8')); } catch { return fail('protocol'); }
         for (const row of readHistory(parsed, role.uid, poolId)) {
           if (records.has(row.cursor_id)) return fail('protocol'); records.add(row.cursor_id); rows.push(row);
@@ -151,6 +155,6 @@ export async function readPlanetSessionHistory(context: ProfileAccountContext, r
   } catch (error) {
     if (signal.aborted) throw signal.reason;
     if (error instanceof PlanetSessionError || error instanceof ProfileError) throw error;
-    return fail('network');
+    return fail(error instanceof Error && error.name==='TimeoutError'?'timeout':'network',error);
   } finally { peer?.close(); activeAccounts.delete(aid); }
 }

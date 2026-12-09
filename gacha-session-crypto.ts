@@ -3,9 +3,9 @@ import { ec2bKeyMask, ec2bRounds, gateDecryptKey, gateVerifyKey } from './gacha-
 
 export type PlanetSessionErrorCode = 'invalid-profile' | 'busy' | 'auth' | 'risk' | 'protocol' | 'unsupported-build' | 'identity' | 'network' | 'timeout' | 'proxy';
 export class PlanetSessionError extends Error {
-  constructor(readonly code: PlanetSessionErrorCode) { super(code); this.name = 'PlanetSessionError'; }
+  constructor(readonly code: PlanetSessionErrorCode, options?: ErrorOptions) { super(code,options); this.name = 'PlanetSessionError'; }
 }
-export const fail = (code: PlanetSessionErrorCode): never => { throw new PlanetSessionError(code); };
+export const fail = (code: PlanetSessionErrorCode, cause?:unknown): never => { throw new PlanetSessionError(code, cause===undefined?undefined:{cause}); };
 export const object = (v: unknown): Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v) ? v as Record<string, unknown> : {};
 export function b64(v: unknown, maximum = 16384): Buffer {
   if (typeof v !== 'string' || !v.length || v.length > maximum || !/^[A-Za-z0-9+/]+={0,2}$/u.test(v)) return fail('protocol');
