@@ -1,3 +1,4 @@
+import { withGachaDiagnostics, diagnoseGachaFailure, gachaDiagnosticStage, observeGachaTransport } from '../../packages/hoyo-client/gacha-diagnostics.ts';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createProfileStore, MAX_PROFILE_ID, ProfileError, profileCookieAccountId, type ProfileAccountContext, type GameRole } from '@lotus-yunzai/account';
@@ -36,6 +37,7 @@ export function createPlanetGachaCommands(directory: string | undefined, lifecyc
   readonly readCatalog?: (transport: HoyoTransport, signal: AbortSignal) => Promise<PlanetGachaPool[]>;
   readonly now?: () => number;
 } = {}): CommandModule & { dispose(): void } {
+  transport = observeGachaTransport(transport);
   const profiles = createProfileStore(directory), client = createHoyoClient(transport);
   const dataDirectory = join(dirname(resolve(directory ?? fileURLToPath(new URL('../../data/users', import.meta.url)))), 'planet');
   const confirmations = new Map<string, Confirmation>(), updating = new Set<string>();
@@ -55,6 +57,7 @@ export function createPlanetGachaCommands(directory: string | undefined, lifecyc
     return candidates[0]!;
   }
   async function cards(archive: PlanetGachaArchive, id: number, signal: AbortSignal, verify: () => Promise<void>) {
+    gachaDiagnosticStage('render');
     const nodes = [];
     for (const page of planetGachaPages(buildPlanetGachaCards(archive.catalog, archive.history))) {
       signal.throwIfAborted();
@@ -74,6 +77,7 @@ export function createPlanetGachaCommands(directory: string | undefined, lifecyc
     const signal = AbortSignal.any([lifecycle,context.privateCredentialSignal ?? lifecycle,AbortSignal.timeout(180_000)]);
     const key = `${context.self_id ?? ''}:${qq}:${id}`;
     let updatingAccount: string | undefined;
+    return withGachaDiagnostics({ game:'planet', qq, profileId:id, signal:lifecycle }, async()=>{
     try {
       const account = await profiles.accountContext(qq,id), accountId = profileCookieAccountId(account.account);
       if (!accountId) throw new GachaCommandError('missing');
@@ -85,6 +89,7 @@ export function createPlanetGachaCommands(directory: string | undefined, lifecyc
       };
       await verify();
       if (action === '抽卡记录' || action === '抽取记录') {
+        gachaDiagnosticStage('archive-read');
         const archive = archiveStore().read(qq,id,accountId);
         if (!archive) return t('gacha.noArchive');
         return await cards(archive,id,signal,verify);
@@ -107,26 +112,31 @@ export function createPlanetGachaCommands(directory: string | undefined, lifecyc
       if (confirmation!.uid !== role.uid || confirmation!.region !== role.region) throw new GachaCommandError('changed');
       if (updating.has(accountId)) throw new GachaCommandError('busy');
       updating.add(accountId); updatingAccount = accountId;
+      gachaDiagnosticStage('catalog');
       const catalog = await (options.readCatalog ?? readPlanetGachaCatalog)(transport,signal);
       await verify();
       const poolIds = catalog.flatMap(pool => pool.poolId === undefined ? [] : [pool.poolId]);
       if (poolIds.length !== catalog.length) throw new GachaCommandError('unknownPool');
+      gachaDiagnosticStage('history-read');
       const history = await readHistory(account,role,poolIds,{transport,signal,verify});
       if (history.length !== poolIds.length || new Set(history.map(pool => pool.poolId)).size !== poolIds.length || history.some(pool => !poolIds.includes(pool.poolId))) throw new GachaCommandError('failed');
       await verify();
       const identity = {qq,profileId:id,accountId,uid:role.uid,region:'prod_gf_cn' as const};
       // No asynchronous work between the final profile guard and the atomic local write.
+      gachaDiagnosticStage('archive-write');
       const archive = archiveStore().save(identity,catalog,history,now());
       return await cards(archive,id,signal,verify);
     } catch (error) {
-      if (signal.aborted || disposed) return;
+      if (disposed || lifecycle.aborted || context.privateCredentialSignal?.aborted) return;
+      const failure = diagnoseGachaFailure(signal.aborted ? signal.reason : error);
       if (error instanceof GachaCommandError) return t(`gacha.${error.code}`,{id});
       if (error instanceof ProfileError) return t(error.code === 'changed' ? 'gacha.changed' : 'gacha.missing',{id});
       if (error && typeof error === 'object' && 'code' in error) {
         if (error.code === 'busy') return t('gacha.busy');
         if (error.code === 'proxy') return t('gacha.proxy');
       }
-      return t('gacha.failed');
+      return t(`gacha.error.${failure}`,{profileId:id});
     } finally { if (updatingAccount) updating.delete(updatingAccount); }
+    });
   } };
 }
