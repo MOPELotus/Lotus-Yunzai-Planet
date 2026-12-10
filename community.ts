@@ -1,4 +1,5 @@
 import { createPlanetBusinessAccess, type PlanetBusinessOptions } from './business-scope.ts';
+import type { ProtocolBusinessTaskHandler } from '../../lib/protocol-business-tasks.ts';
 import { systemHelpReply } from '../system/help-command.ts';
 import { ProfileError } from '@lotus-yunzai/account';
 import { createProfileHoyoClient } from '@lotus-yunzai/hoyo-client';
@@ -49,44 +50,66 @@ export function createCommunityCommands(options:{signal:AbortSignal;directory?:s
     return {uid:role.uid,name:role.nickname,starCode,verify,missingCode:needsCode&&!starCode};
   }
   async function news(kind:'official'|'hot'|'guide',signal:AbortSignal) { return (await api.news(kind,signal)).map(value=>{const post=row(value.post??value),id=string(post.post_id);const created=Number(post.created_at),publishedAt=Number.isFinite(created)&&created>0?created*1000:undefined;return {id,publishedAt,title:compact(post.subject),url:/^\d+$/u.test(id)?`https://www.miyoushe.com/planet/article/${id}`:''};}); }
+  async function reminderMessages(kind:ReminderKind,now:number,signal:AbortSignal,since?:number) {
+    const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
+    const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now).split(':').map(Number),hour=parts[0],minute=parts[1]??0;
+    const get=(path:string)=>path===listPaths.菜价?vegetableTickets(p=>api.get(p,signal)):api.get(path,signal);
+    const messages:{identity:string;text:string;publishedAt?:number}[]=[];
+    if(kind==='news'){
+      if(since===undefined)return messages;
+      for(const entry of (await news('official',signal)).sort((a,b)=>(a.publishedAt??0)-(b.publishedAt??0)))if(entry.id&&entry.publishedAt!==undefined&&entry.publishedAt>since)messages.push({identity:entry.id,publishedAt:entry.publishedAt,text:communityText('newsReminder',{lines:[entry.title,entry.url].filter(Boolean).join('\n')})});
+    }
+    if(kind==='veg'&&(hour===11||hour===19)&&minute<10)messages.push({identity:`${date}:${hour}`,text:communityText('vegReminder',{lines:vegetablePrices(rows(await get(listPaths.菜价))).flatMap(([,items])=>items).slice(0,8).map(lines).join('\n\n')})});
+    if(kind==='activity'||kind==='deadline')for(const entry of rows(await get(listPaths.社区活动))) {
+      const time=string(kind==='activity'?entry.start_at??entry.startAt??entry.start_time:entry.end_at??entry.endAt??entry.end_time);
+      const parsed=Date.parse(/(?:Z|[+-]\d\d:\d\d)$/u.test(time)?time:time.includes('T')?time+'+08:00':time.replace(' ','T')+'+08:00');
+      const remaining=parsed-now,offset=kind==='activity'?3_600_000:86_400_000;
+      if(remaining>0&&remaining<=offset&&remaining>offset-600_000)messages.push({identity:`${string(entry.id)}:${time}`,text:communityText(kind==='activity'?'activitySoon':'deadlineSoon',{title:compact(entry.title),time,link:safeUrl(entry.link)})});
+    }
+    if(kind==='birthday'&&hour===9&&minute<10){
+      const data=await import('./assets/data/neighbors.json');const neighbors=Array.isArray(data.default.items)?data.default.items:[];
+      const monthDay=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit'}).format(now).replace('/','-');
+      for(const item of neighbors as CommunityRow[])if((()=>{const b=string(item.birthday),m=/^(\d{1,2})月(\d{1,2})日$/u.exec(b);return m?`${m[1]!.padStart(2,'0')}-${m[2]!.padStart(2,'0')}`:b;})()===monthDay)messages.push({identity:`${date}:${string(item.name)}`,text:communityText('birth',{name:string(item.name)})});
+    }
+    return messages;
+  }
   async function tick() {
     if(ticking||closed||options.signal.aborted||!options.groups)return;ticking=true;
     try {
       const subscriptions=database().reminders();if(!subscriptions.length)return;
-      const online=new Set(options.groups.onlineBots()),now=(options.now??Date.now)(),date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
-      const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now).split(':').map(Number),hour=parts[0],minute=parts[1]??0;
+      const online=new Set(options.groups.onlineBots()),now=(options.now??Date.now)();
       const signal=AbortSignal.any([options.signal,AbortSignal.timeout(100_000)]);
-      const cache=new Map<string,unknown>();
-      const get=async(path:string)=>{if(!cache.has(path))cache.set(path,path===listPaths.菜价?await vegetableTickets(p=>api.get(p,signal)):await api.get(path,signal));return cache.get(path);};
       for(const sub of subscriptions) {try {
         if(!online.has(sub.bot))continue;
-        const messages:{identity:string;text:string;publishedAt?:number}[]=[];
-        if(sub.kind==='news'){
-          const since=database().newsSince(sub.bot,sub.group_id);
-          if(since===undefined){database().setNewsSince(sub.bot,sub.group_id,now);continue;}
-          for(const entry of (await news('official',signal)).sort((a,b)=>(a.publishedAt??0)-(b.publishedAt??0)))if(entry.id&&entry.publishedAt!==undefined&&entry.publishedAt>since&&!database().newsSeen(sub.bot,sub.group_id,entry.publishedAt,entry.id))messages.push({identity:entry.id,publishedAt:entry.publishedAt,text:communityText('newsReminder',{lines:[entry.title,entry.url].filter(Boolean).join('\n')})});
-        }
-        if(sub.kind==='veg'&&(hour===11||hour===19)&&minute<10)messages.push({identity:`${date}:${hour}`,text:communityText('vegReminder',{lines:vegetablePrices(rows(await get(listPaths.菜价))).flatMap(([,items])=>items).slice(0,8).map(lines).join('\n\n')})});
-        if(sub.kind==='activity'||sub.kind==='deadline')for(const entry of rows(await get(listPaths.社区活动))) {
-          const time=string(sub.kind==='activity'?entry.start_at??entry.startAt??entry.start_time:entry.end_at??entry.endAt??entry.end_time);
-          const parsed=Date.parse(/(?:Z|[+-]\d\d:\d\d)$/u.test(time)?time:time.includes('T')?time+'+08:00':time.replace(' ','T')+'+08:00');
-          const remaining=parsed-now,offset=sub.kind==='activity'?3_600_000:86_400_000;
-          if(remaining>0&&remaining<=offset&&remaining>offset-600_000)messages.push({identity:`${string(entry.id)}:${time}`,text:communityText(sub.kind==='activity'?'activitySoon':'deadlineSoon',{title:compact(entry.title),time,link:safeUrl(entry.link)})});
-        }
-        if(sub.kind==='birthday'&&hour===9&&minute<10){
-          const data=await import('./assets/data/neighbors.json');const neighbors=Array.isArray(data.default.items)?data.default.items:[];
-          const monthDay=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit'}).format(now).replace('/','-');
-          for(const item of neighbors as CommunityRow[])if((()=>{const b=string(item.birthday),m=/^(\d{1,2})月(\d{1,2})日$/u.exec(b);return m?`${m[1]!.padStart(2,'0')}-${m[2]!.padStart(2,'0')}`:b;})()===monthDay)messages.push({identity:`${date}:${string(item.name)}`,text:communityText('birth',{name:string(item.name)})});
-        }
-        for(const message of messages){if(closed||options.signal.aborted)break;if(database().sent(sub.bot,sub.group_id,sub.kind,message.identity))continue;if(sub.kind==='news'&&message.publishedAt!==undefined)database().markNews(sub.bot,sub.group_id,message.publishedAt,message.identity);database().mark(sub.bot,sub.group_id,sub.kind,message.identity);await options.groups.sendGroup(sub.bot,sub.group_id,message.text);}
+        const since=sub.kind==='news'?database().newsSince(sub.bot,sub.group_id):undefined;
+        if(sub.kind==='news'&&since===undefined){database().setNewsSince(sub.bot,sub.group_id,now);continue;}
+        const messages=await reminderMessages(sub.kind,now,signal,since);
+        for(const message of messages){if(closed||options.signal.aborted)break;if(database().sent(sub.bot,sub.group_id,sub.kind,message.identity)||(sub.kind==='news'&&message.publishedAt!==undefined&&database().newsSeen(sub.bot,sub.group_id,message.publishedAt,message.identity)))continue;if(sub.kind==='news'&&message.publishedAt!==undefined)database().markNews(sub.bot,sub.group_id,message.publishedAt,message.identity);database().mark(sub.bot,sub.group_id,sub.kind,message.identity);await options.groups.sendGroup(sub.bot,sub.group_id,message.text);}
       }catch{continue;}}
       database().prune();
     }catch{}finally{ticking=false;if(closed){state?.close();state=undefined;}}
   }
+  const scopedReminder:ProtocolBusinessTaskHandler=async({payload,signal,notify})=>{
+    if(closed)return;
+    access.verifyCurrent();
+    const value=row(payload),kind=value.kind;
+    if(!access.conversationKey||!options.profileScope?.allows('game-settings')||!Object.values(reminderKinds).includes(kind as ReminderKind))return;
+    const active=database().scopedReminders(access.conversationKey).find(entry=>entry.kind===kind);
+    if(!active||active.since!==value.enabledAt)return;
+    const combined=AbortSignal.any([access.signal,signal,AbortSignal.timeout(100_000)]);
+    for(const message of await reminderMessages(active.kind,(options.now??Date.now)(),combined,active.since)){
+      if(closed)return;combined.throwIfAborted();access.verifyCurrent();
+      if(database().scopedSent(access.conversationKey,active.kind,message.identity)||(active.kind==='news'&&message.publishedAt!==undefined&&database().scopedNewsSeen(access.conversationKey,message.publishedAt,message.identity)))continue;
+      if(active.kind==='news'&&message.publishedAt!==undefined)database().markScopedNews(access.conversationKey,message.publishedAt,message.identity);
+      // A transport failure is an uncertain send: claim before notify, never replay blindly.
+      database().markScoped(access.conversationKey,active.kind,message.identity);
+      await notify(message.text);access.verifyCurrent();
+    }
+  };
   const timer=options.groups?setInterval(()=>{void tick();},60_000):undefined;timer?.unref();
   const stop=()=>{closed=true;if(timer)clearInterval(timer);if(!ticking){state?.close();state=undefined;}};
   options.signal.addEventListener('abort',stop,{once:true});
-  return {name:'@lotus-yunzai/planet-community',commands:{},runReminders:tick,dispose(){stop();options.signal.removeEventListener('abort',stop);},async fallback(message,context){
+  return {name:'@lotus-yunzai/planet-community',commands:{},protocolTasks:{'planet.community-reminder':scopedReminder},runReminders:tick,dispose(){stop();options.signal.removeEventListener('abort',stop);},async fallback(message,context){
     if(!prefix.test(message))return;let command=message.replace(prefix,'').trim();
     const profile=/\s+档案\s*([1-9]\d{0,2})$/u.exec(command),id=Number(profile?.[1]??1);if(profile)command=command.slice(0,profile.index).trim();
     if(command==='社区帮助')return systemHelpReply();
@@ -96,6 +119,23 @@ export function createCommunityCommands(options:{signal:AbortSignal;directory?:s
     let writing=false;
     try {
       if(kind==='提醒') {
+        if(options.profileScope?.kind==='qqbot'){
+          if(context.message_type!=='group'||!access.conversationKey)return communityText('groupOnly');
+          const toggle=/^(开|关)\s*(活动|菜价|截止|资讯|生日)$/u.exec(argument);
+          if(toggle){
+            if(context.isDelegated||!options.profileScope.allows('game-settings'))return communityText('permission');
+            if(!context.protocolDelivery?.available)return communityText('failure',{title});
+            const reminder=reminderKinds[toggle[2]!]!,key=`planet:community:${reminder}`,enabledAt=(options.now??Date.now)();
+            const saved=toggle[1]==='开'?await context.protocolDelivery.subscribe({key,type:'planet.community-reminder',intervalMs:60_000,payload:{kind:reminder,enabledAt}}):await context.protocolDelivery.unsubscribe(key);
+            access.verifyCurrent();if(!saved)return communityText('failure',{title});
+            database().setScopedReminder(access.conversationKey,reminder,toggle[1]==='开'?enabledAt:undefined);
+            return communityText('reminderSaved',{title:communityText(reminder),state:communityText(toggle[1]==='开'?'on':'off')});
+          }
+          if(argument&&argument!=='设置')return communityText('invalid');
+          const enabled=new Set(database().scopedReminders(access.conversationKey).map(entry=>entry.kind));
+          return communityText('reminderStatus',{lines:Object.values(reminderKinds).map(k=>`${communityText(k)}：${communityText(enabled.has(k)?'on':'off')}`).join('\n')});
+        }
+
         if(!context.group_id||!context.self_id)return communityText('groupOnly');
         const toggle=/^(开|关)\s*(活动|菜价|截止|资讯|生日)$/u.exec(argument);
         if(toggle){if(!(context.isMaster||context.member?.is_admin||context.member?.is_owner)||context.isDelegated)return communityText('permission');database().setReminder(context.self_id,context.group_id,reminderKinds[toggle[2]!]!,toggle[1]==='开');if(toggle[1]==='开'&&toggle[2]==='资讯')database().setNewsSince(context.self_id,context.group_id,(options.now??Date.now)());return communityText('reminderSaved',{title:communityText(reminderKinds[toggle[2]!]!),state:communityText(toggle[1]==='开'?'on':'off')});}

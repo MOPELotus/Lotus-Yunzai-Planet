@@ -18,12 +18,12 @@ import type { PngRender } from '@lotus-yunzai/skia';
 const role={game_uid:'100000042',region:'prod_gf_cn',game_biz:'hyg_cn',is_chosen:true,nickname:'fixture',level:'1'};
 const pools:PlanetGachaPool[]=Array.from({length:6},(_,i)=>({activityId:300001+i,poolId:10001+i,name:`fixture-${i}`,rules:'fixture',items:[{id:i<3?'60599':i===4?'200018':'200017',slot:5,name:'fixture item',rank:3,probability:'22.5000%',quantity:8}]}));
 const png={png:Buffer.from('fixture'),engine:{renderer:'GPU',device:'fixture'}} as PngRender;
-async function fixture(label='a'){
+async function fixture(label='a',permissions:readonly ('game-settings'|'host-maintenance')[]=[]){
  const root=await mkdtemp(join(tmpdir(),'planet-opaque-')),directory=join(root,'profiles'),dataRoot=join(root,'business'),principal=label.repeat(64),owner=`qqbot_${principal}`;
  let active=true;const lifecycle=new AbortController();await mkdir(directory,{mode:0o700});
  await Bun.write(join(directory,owner+'.yaml'),Bun.YAML.stringify({user:{qq:owner},profile:{id:1},account:{ltuid:'123',stuid:'123',stoken:'fixture',stoken_cookie:'stuid=123; stoken=fixture',cookie:'account_id=123; ltuid=123; cookie_token=fixture'}}));
  const store=createProfileStore(directory,{scopedOwner:owner,current:()=>active});
- const scope=issueScopedBusinessIdentity({realmKey:'c'.repeat(64),principal,conversationKey:'private:'+principal,store,dataRoot,storageOwnerKey:owner,current:()=>active,signal:lifecycle.signal});
+ const scope=issueScopedBusinessIdentity({realmKey:'c'.repeat(64),principal,conversationKey:'private:'+principal,authRevision:'fixture-1',permissions,store,dataRoot,storageOwnerKey:owner,current:()=>active,signal:lifecycle.signal});
  const context={profileOwner:scope,message_type:'private',isMaster:false,isBotMaster:()=>false,normalizedMessage:'',reply:async()=>true} as unknown as MessageFallbackContext;
  return {root,directory,dataRoot,owner,scope,context,lifecycle,revoke(){active=false;lifecycle.abort();},async close(){lifecycle.abort();await rm(root,{recursive:true,force:true});}};
 }
@@ -107,4 +107,26 @@ test('opaque community write routes resolve each author from the scoped role and
   expect(bodies[1]).toMatchObject({authorUid:role.game_uid,count:2});expect(bodies[2]).toMatchObject({uid:role.game_uid,maxPlayers:4});expect(bodies[3]).toMatchObject({uid:role.game_uid});
   expect(bodies[4]).toMatchObject({authorUid:role.game_uid});expect(bodies[5]).toMatchObject({code:'ABCD1234',author_name:'fixture'});
  }finally {community.dispose();await f.close();}
+});
+
+test('opaque community reminders require typed permission and successful durable subscription, resume after recreation, deduplicate and stop on unsubscribe',async()=>{
+ const f=await fixture('a',['game-settings']),denied=await fixture('b');const enabledAt=Date.parse('2026-12-10T01:00:00Z');let subscribeWorks=false;const subscriptions:unknown[]=[];const delivered:string[]=[];
+ const delivery={available:true,subscribe:async(task:unknown)=>{subscriptions.push(task);return subscribeWorks;},unsubscribe:async(key:string)=>key==='planet:community:news'};
+ const context={...f.context,message_type:'group',protocolDelivery:delivery} as MessageFallbackContext;
+ const options={signal:f.lifecycle.signal,profileScope:f.scope,now:()=>enabledAt,transport:async()=>Response.json({retcode:0,data:{list:[{post:{post_id:'12',subject:'new fixture',created_at:enabledAt/1000+1}},{post:{post_id:'11',subject:'old fixture',created_at:enabledAt/1000-1}}]}})};
+ let community=createCommunityCommands(options);
+ try{
+  const deniedModule=createCommunityCommands({...options,signal:denied.lifecycle.signal,profileScope:denied.scope});try{expect(String(await deniedModule.fallback!('p提醒 开资讯',{...context,profileOwner:denied.scope}))).toContain('管理员');expect(subscriptions).toHaveLength(0);}finally{deniedModule.dispose();}
+  expect(String(await community.fallback!('p提醒 开资讯',context))).not.toContain('已开启');
+  expect(String(await community.fallback!('p提醒',context))).toContain('关闭');subscribeWorks=true;
+  expect(String(await community.fallback!('p提醒 开资讯',context))).toContain('开启');
+  expect(subscriptions.at(-1)).toMatchObject({key:'planet:community:news',type:'planet.community-reminder',intervalMs:60000,payload:{kind:'news',enabledAt}});
+  community.dispose();community=createCommunityCommands(options);
+  const task={payload:{kind:'news',enabledAt},signal:new AbortController().signal,notify:async(message:unknown)=>{delivered.push(String(message));return {protocol:'qqbot',messageIds:[]} as never;}};
+  await community.protocolTasks!['planet.community-reminder']!(task);await community.protocolTasks!['planet.community-reminder']!(task);
+  expect(delivered).toHaveLength(1);expect(delivered[0]).toContain('new fixture');expect(delivered[0]).not.toContain('old fixture');
+  expect(String(await community.fallback!('p提醒 关资讯',context))).toContain('关闭');
+  await community.protocolTasks!['planet.community-reminder']!(task);expect(delivered).toHaveLength(1);
+  f.revoke();await community.protocolTasks!['planet.community-reminder']!(task);expect(delivered).toHaveLength(1);
+ }finally{community.dispose();await f.close();await denied.close();}
 });

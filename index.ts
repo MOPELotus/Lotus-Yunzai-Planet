@@ -26,7 +26,7 @@ export function createModule({ signal, hoyoTransport = fetch, groups, profileSco
   const gacha = createPlanetGachaCommands(Bun.env.LOTUS_PROFILE_DIR || undefined, signal, hoyoTransport, {profileScope});
   const community = createCommunityCommands({ signal, profileDirectory: Bun.env.LOTUS_PROFILE_DIR || undefined, hoyoTransport, groups: profileScope?.kind==='qqbot'?undefined:groups, profileScope });
   const module: CommandModule & { dispose(): void } = {
-    name: '@lotus-yunzai/planet', commands: {}, dispose() { gacha.dispose(); community.dispose(); },
+    name: '@lotus-yunzai/planet', commands: {}, protocolTasks: community.protocolTasks, dispose() { gacha.dispose(); community.dispose(); },
     async fallback(message, context) {
       const command = normalizePlanetCatalogMessage(message);
       if (isSystemHelpAlias(message)) return systemHelpReply();
