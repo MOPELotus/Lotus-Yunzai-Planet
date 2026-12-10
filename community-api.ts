@@ -38,7 +38,7 @@ export function createCommunityApi(transport: ReadTransport = fetch) {
     async submitRanking(body: CommunityRow, image: string, signal: AbortSignal, verify: () => Promise<void> = async () => {}) {
       // Only protocol-owned QQ CDN images; never relay arbitrary/private URLs to the public site.
       const url = new URL(image);
-      if (url.protocol !== 'https:' || url.username || url.password || url.port || !['gchat.qpic.cn','multimedia.nt.qq.com','c2cpicdw.qpic.cn'].includes(url.hostname)) throw Error('community-image');
+      if (url.protocol !== 'https:' || url.username || url.password || url.port || !['gchat.qpic.cn','multimedia.nt.qq.com','multimedia.nt.qq.com.cn','c2cpicdw.qpic.cn'].includes(url.hostname)) throw Error('community-image');
       const response = await transport(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]), redirect: 'error' });
       if (!response.ok || !response.body || Number(response.headers.get('Content-Length')) > 12 * 1024 * 1024) { await response.body?.cancel(); throw Error('community-image'); }
       const reader = response.body.getReader(), chunks: Uint8Array[] = []; let size = 0;

@@ -1,0 +1,110 @@
+import { expect, test } from 'bun:test';
+import { mkdtemp, mkdir, rm, readdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createProfileStore } from '@lotus-yunzai/account';
+import { issueScopedBusinessIdentity } from '../../lib/scoped-business-identity.ts';
+import type { MessageFallbackContext } from '../../lib/commands.ts';
+import { createPlanetGachaCommands } from './gacha-commands.ts';
+import { createPlanetGachaStore } from './gacha-store.ts';
+import { createPlanetRedeemCommand } from './redeem-command.ts';
+import { createCommunityCommands } from './community.ts';
+import { createCommunityState } from './community-state.ts';
+import { createModule } from './index.ts';
+import { createCommunityApi } from './community-api.ts';
+import { planetCommands } from './record-commands.ts';
+import type { PlanetGachaPool } from './gacha-catalog.ts';
+import type { PngRender } from '@lotus-yunzai/skia';
+const role={game_uid:'100000042',region:'prod_gf_cn',game_biz:'hyg_cn',is_chosen:true,nickname:'fixture',level:'1'};
+const pools:PlanetGachaPool[]=Array.from({length:6},(_,i)=>({activityId:300001+i,poolId:10001+i,name:`fixture-${i}`,rules:'fixture',items:[{id:i<3?'60599':i===4?'200018':'200017',slot:5,name:'fixture item',rank:3,probability:'22.5000%',quantity:8}]}));
+const png={png:Buffer.from('fixture'),engine:{renderer:'GPU',device:'fixture'}} as PngRender;
+async function fixture(label='a'){
+ const root=await mkdtemp(join(tmpdir(),'planet-opaque-')),directory=join(root,'profiles'),dataRoot=join(root,'business'),principal=label.repeat(64),owner=`qqbot_${principal}`;
+ let active=true;const lifecycle=new AbortController();await mkdir(directory,{mode:0o700});
+ await Bun.write(join(directory,owner+'.yaml'),Bun.YAML.stringify({user:{qq:owner},profile:{id:1},account:{ltuid:'123',stuid:'123',stoken:'fixture',stoken_cookie:'stuid=123; stoken=fixture',cookie:'account_id=123; ltuid=123; cookie_token=fixture'}}));
+ const store=createProfileStore(directory,{scopedOwner:owner,current:()=>active});
+ const scope=issueScopedBusinessIdentity({realmKey:'c'.repeat(64),principal,conversationKey:'private:'+principal,store,dataRoot,storageOwnerKey:owner,current:()=>active,signal:lifecycle.signal});
+ const context={profileOwner:scope,message_type:'private',isMaster:false,isBotMaster:()=>false,normalizedMessage:'',reply:async()=>true} as unknown as MessageFallbackContext;
+ return {root,directory,dataRoot,owner,scope,context,lifecycle,revoke(){active=false;lifecycle.abort();},async close(){lifecycle.abort();await rm(root,{recursive:true,force:true});}};
+}
+test('opaque Planet gacha keeps confirmation, actual archive and all four rendered pages inside its identity namespace',async()=>{
+ const f=await fixture(),other=await fixture('b');let sessions=0;const totals:number[]=[];
+ const command=createPlanetGachaCommands(undefined,f.lifecycle.signal,async()=>Response.json({retcode:0,data:{list:[role]}}),{
+  profileScope:f.scope,readCatalog:async()=>pools,readHistory:async(_a,_r,ids,o)=>{await o.verify();sessions++;return ids.map(poolId=>({poolId,records:[]}));},
+  render:async m=>{totals.push(m.total);return png;},renderMaterials:async()=>png,
+ });
+ try{
+  expect(f.context.user_id).toBeUndefined();
+  expect(await command.fallback!('#星布谷地更新抽卡记录',f.context)).toContain('退出');expect(sessions).toBe(0);
+  await expect(command.fallback!('#星布谷地确认更新抽卡记录',other.context)).rejects.toMatchObject({name:'AbortError'});expect(sessions).toBe(0);
+  const reply=await command.fallback!('#星布谷地确认更新抽卡记录',f.context);
+  expect(reply).toMatchObject({type:'forward'});expect((reply as unknown as {nodes:unknown[]}).nodes).toHaveLength(4);expect(totals).toEqual([0,0,0]);expect(sessions).toBe(1);
+  const store=createPlanetGachaStore(join(f.dataRoot,'planet'),{ownerKey:f.owner});try{expect(store.read(f.owner,1,'123')?.history).toHaveLength(6);expect(()=>store.read(other.owner,1,'123')).toThrow();}finally{store.close();}
+  expect(await readdir(f.root)).toEqual(expect.arrayContaining(['profiles','business']));
+ }finally{command.dispose();await f.close();await other.close();}
+});
+test('opaque redemption uses isolated persistent success deduplication without numeric actor or real code submission',async()=>{
+ const f=await fixture();let writes=0;
+ const transport=async(url:URL)=>{if(url.hostname==='hyg-sdk-s.mihoyo.com'){writes++;return Response.json({retcode:0,data:{}});}return Response.json({retcode:0,data:{list:[role]}});};
+ try{
+  const first=createPlanetRedeemCommand(undefined,f.lifecycle.signal,transport,{profileScope:f.scope});
+  expect(await first('#星布谷地兑换 SYNTHETIC_ONLY',f.context)).toContain('成功');expect(writes).toBe(1);
+  const reopened=createPlanetRedeemCommand(undefined,f.lifecycle.signal,transport,{profileScope:f.scope});
+  expect(await reopened('#星布谷地兑换 SYNTHETIC_ONLY',f.context)).toContain('请勿重复');expect(writes).toBe(1);
+  expect(await Bun.file(join(f.dataRoot,'planet/redeem-ledger.json')).exists()).toBe(true);
+ }finally{await f.close();}
+});
+test('opaque community personal binding and posts retain owned role and scoped state; QQ administration is never inherited',async()=>{
+ const f=await fixture();const bodies:unknown[]=[];let transportCalls=0;
+ const community=createCommunityCommands({signal:f.lifecycle.signal,profileScope:f.scope,
+  hoyoTransport:async()=>Response.json({retcode:0,data:{list:[role]}}),transport:async(_url,init)=>{transportCalls++;bodies.push(JSON.parse(String(init.body)));return Response.json({success:true,data:{}});},
+ });
+ try{
+  expect(await community.fallback!('p星空码 STAR01',f.context)).toContain('保存');
+  expect(await community.fallback!('p商店 发布 苹果',f.context)).toContain('提交');expect(transportCalls).toBe(1);
+  expect(bodies[0]).toMatchObject({starCode:'STAR01',authorUid:role.game_uid});expect(JSON.stringify(bodies)).not.toContain('cookie_token');
+  const db=createCommunityState(join(f.dataRoot,'planet'));try{expect(db.code(f.owner,1,role.game_uid)).toBe('STAR01');expect(db.code('42',1,role.game_uid)).toBeUndefined();}finally{db.close();}
+  expect(await community.fallback!('p提醒 开资讯',f.context)).toContain('群');
+ }finally{community.dispose();await f.close();}
+});
+test('revocation during official record fetch prevents rendering and revocation during gacha read prevents archive persistence',async()=>{
+ const f=await fixture();let rendering=0;
+ const record=planetCommands(undefined,f.lifecycle.signal,async()=>{f.revoke();return Response.json({retcode:0,data:{list:[role]}});},{profileScope:f.scope,render:async()=>{rendering++;return png;}});
+ try{expect(await record.fallback!('#星布谷地资料',f.context)).toBeUndefined();expect(rendering).toBe(0);}finally{await f.close();}
+ const g=await fixture();const command=createPlanetGachaCommands(undefined,g.lifecycle.signal,async()=>Response.json({retcode:0,data:{list:[role]}}),{profileScope:g.scope,readCatalog:async()=>pools,readHistory:async(_a,_r,ids)=>{g.revoke();return ids.map(poolId=>({poolId,records:[]}));},render:async()=>{rendering++;return png;},renderMaterials:async()=>png});
+ try{await command.fallback!('#星布谷地更新抽卡记录',g.context);expect(await command.fallback!('#星布谷地确认更新抽卡记录',g.context)).toBeUndefined();expect(await Bun.file(join(g.dataRoot,'planet/gacha.sqlite')).exists()).toBe(false);expect(rendering).toBe(0);}finally{command.dispose();await g.close();}
+});
+
+test('module public and personal routes require the issued current capability and preserve code/catalog dispatch', async () => {
+ const f=await fixture(),other=await fixture('b');const module=createModule({signal:f.lifecycle.signal,profileScope:f.scope,hoyoTransport:async()=>Response.json({success:true,data:[]})});
+ try {
+  expect(await module.fallback!('&帮助',f.context)).toContain('https://www.lotusshared.cn/yunzai/');
+  expect(await module.fallback!('&兑换码',f.context)).toBeDefined();
+  expect(await module.fallback!('&不相关',f.context)).toBeUndefined();
+  await expect(module.fallback!('&兑换码',other.context)).rejects.toMatchObject({name:'AbortError'});
+  f.revoke();await expect(module.fallback!('&帮助',f.context)).rejects.toMatchObject({name:'AbortError'});
+ } finally {module.dispose();await f.close();await other.close();}
+});
+test('ranking accepts official NT attachment domain while rejecting lookalike or non-HTTPS URLs before transport',async()=>{
+ const calls:string[]=[];const api=createCommunityApi(async(url)=>{calls.push(url.hostname);if(url.hostname==='multimedia.nt.qq.com.cn')return new Response(new Uint8Array([1]),{headers:{'Content-Type':'image/png'}});return Response.json({success:true,data:{url:'https://example.org/public.png'}});});
+ const signal=new AbortController().signal;
+ await api.submitRanking({uid:'fixture'},'https://multimedia.nt.qq.com.cn/download/fixture',signal);
+ expect(calls).toHaveLength(3);
+ for(const image of ['https://multimedia.nt.qq.com.cn.evil.invalid/x','http://multimedia.nt.qq.com.cn/x','https://localhost/x'])await expect(api.submitRanking({},image,signal)).rejects.toThrow('community-image');
+ expect(calls).toHaveLength(3);
+});
+test('opaque community write routes resolve each author from the scoped role and never use numeric QQ ownership',async()=>{
+ const f=await fixture();const paths:string[]=[];const bodies:Record<string,unknown>[]=[];
+ const community=createCommunityCommands({signal:f.lifecycle.signal,profileScope:f.scope,
+  hoyoTransport:async()=>Response.json({retcode:0,data:{list:[role]}}),
+  transport:async(url,init)=>{if(init.method!=='POST')return Response.json({success:true,data:['苹果']});paths.push(url.pathname);bodies.push(JSON.parse(String(init.body)));return Response.json({success:true,data:{}});},
+ });
+ try {
+  await community.fallback!('p星空码 STAR01',f.context);
+  for(const input of ['p寄售 发布 苹果 3 120','p求购 发布 苹果 2','p组队 发布 钓鱼 同行 4 2026-12-12T12:00:00+08:00','p组队 加入 12','p菜价 发布 10','p邀请码 ABCD1234'])expect(String(await community.fallback!(input,f.context))).toContain('提交');
+  expect(paths).toEqual(['/api/shop/consignment/items','/api/shop/wanted/items','/api/team-up','/api/team-up/12/join','/api/tickets','/api/invites']);
+  expect(bodies[0]).toMatchObject({authorUid:role.game_uid,starCode:'STAR01',count:3,price:120});
+  expect(bodies[1]).toMatchObject({authorUid:role.game_uid,count:2});expect(bodies[2]).toMatchObject({uid:role.game_uid,maxPlayers:4});expect(bodies[3]).toMatchObject({uid:role.game_uid});
+  expect(bodies[4]).toMatchObject({authorUid:role.game_uid});expect(bodies[5]).toMatchObject({code:'ABCD1234',author_name:'fixture'});
+ }finally {community.dispose();await f.close();}
+});

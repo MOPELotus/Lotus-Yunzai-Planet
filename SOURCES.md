@@ -86,3 +86,8 @@ Petitopia/Planet-Plugin 固定提交 94736935737287bd57da6a95bdc0384f1360a9f0 �
 ### 参考来源
 
 本功能参考了 Petitopia/Planet-Plugin（main 分支固定 SHA `e8d44a7d26199062a8c278f36c5a222345781bac`，AGPL-3.0）中的 `dist/apps/news.js`，采用默认三条与启订后新资讯行为，Lotus-Yunzai 按机器人和群独立持久化基线与去重，不整仓移植。
+
+
+### QQBot 独立身份适配
+
+宿主身份能力接入、独立档案及业务存储、解绑取消和抽取记录确认流程为 Lotus-Yunzai 本地 TypeScript 实现，沿用以上已注明的业务来源与许可，未新增第三方代码移植。QQBot 范围以模拟接口和物理 GPU 卡片验证为准，真实登录未验收；不将数字 QQ 群提醒声明为 QQBot 已支持。

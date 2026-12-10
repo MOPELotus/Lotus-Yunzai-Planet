@@ -1,6 +1,6 @@
+import { createPlanetBusinessAccess, type PlanetBusinessOptions } from './business-scope.ts';
 import { systemHelpReply } from '../system/help-command.ts';
-import { fileURLToPath } from 'node:url';
-import { createProfileStore, ProfileError } from '@lotus-yunzai/account';
+import { ProfileError } from '@lotus-yunzai/account';
 import { createProfileHoyoClient } from '@lotus-yunzai/hoyo-client';
 import type { HoyoTransport } from '../../packages/hoyo-client/credentials.ts';
 import { createTranslator } from '../../packages/i18n/index.ts';
@@ -34,15 +34,17 @@ function lines(item:CommunityRow): string {
   return fields.filter(([,value])=>value!==null&&value!==undefined&&value!=='').map(([key,value])=>`${communityText(key)}：${compact(value)}`).join('\n');
 }
 function forward(title:string,entries:readonly string[]): CommandReply { if(!entries.length)return communityText('empty',{title});if(entries.length===1)return `${title}\n${entries[0]}`;return {type:'forward',nodes:entries.map(entry=>`${title}\n${entry}`),batchSize:30}; }
-export function createCommunityCommands(options:{signal:AbortSignal;directory?:string;profileDirectory?:string;hoyoTransport?:HoyoTransport;transport?:HoyoTransport;groups?:GroupTransport;now?:()=>number;renderShop?:typeof import('./catalog-card.ts').renderCatalogCards}): CommandModule & { dispose(): void; runReminders(): Promise<void> } {
-  const profiles=createProfileStore(options.profileDirectory),client=createProfileHoyoClient(profiles,options.hoyoTransport??fetch),api=createCommunityApi(options.transport??fetch);
+export function createCommunityCommands(options:{signal:AbortSignal;directory?:string;profileDirectory?:string;hoyoTransport?:HoyoTransport;transport?:HoyoTransport;groups?:GroupTransport;now?:()=>number;renderShop?:typeof import('./catalog-card.ts').renderCatalogCards} & PlanetBusinessOptions): CommandModule & { dispose(): void; runReminders(): Promise<void> } {
+  const access=createPlanetBusinessAccess(options.profileDirectory,options.signal,options.profileScope),profiles=access.profiles;
+  options={...options,signal:access.signal};
+  const client=createProfileHoyoClient(profiles,options.hoyoTransport??fetch),api=createCommunityApi(options.transport??fetch);
   let state:ReturnType<typeof createCommunityState>|undefined;
-  const database=()=>state??=createCommunityState(options.directory??fileURLToPath(new URL('../../data/planet/',import.meta.url)));
+  const database=()=>state??=createCommunityState(options.profileScope ? access.dataDirectory : options.directory??access.dataDirectory, {current:access.current});
   const inflight=new Set<string>();let ticking=false,closed=false;
   async function identity(qq:string,id:number,signal:AbortSignal,needsCode=true) {
     const account=await profiles.accountContext(qq,id),roles=await client.fetchCheckinRoles(account,'hyg',signal),role=roles.find(r=>r.chosen)??roles[0];
     if(!role)throw new ProfileError('missing','planet-role');
-    const verify=async()=>{signal.throwIfAborted();if((await profiles.accountContext(qq,id)).revision!==account.revision)throw new ProfileError('changed','planet-profile');};
+    const verify=async()=>{signal.throwIfAborted();access.verifyCurrent();if((await profiles.accountContext(qq,id)).revision!==account.revision)throw new ProfileError('changed','planet-profile');};
     await verify();const starCode=database().code(qq,id,role.uid);
     return {uid:role.uid,name:role.nickname,starCode,verify,missingCode:needsCode&&!starCode};
   }
@@ -81,8 +83,8 @@ export function createCommunityCommands(options:{signal:AbortSignal;directory?:s
       database().prune();
     }catch{}finally{ticking=false;if(closed){state?.close();state=undefined;}}
   }
-  const timer=setInterval(()=>{void tick();},60_000);timer.unref();
-  const stop=()=>{closed=true;clearInterval(timer);if(!ticking){state?.close();state=undefined;}};
+  const timer=options.groups?setInterval(()=>{void tick();},60_000):undefined;timer?.unref();
+  const stop=()=>{closed=true;if(timer)clearInterval(timer);if(!ticking){state?.close();state=undefined;}};
   options.signal.addEventListener('abort',stop,{once:true});
   return {name:'@lotus-yunzai/planet-community',commands:{},runReminders:tick,dispose(){stop();options.signal.removeEventListener('abort',stop);},async fallback(message,context){
     if(!prefix.test(message))return;let command=message.replace(prefix,'').trim();
@@ -90,7 +92,7 @@ export function createCommunityCommands(options:{signal:AbortSignal;directory?:s
     if(command==='社区帮助')return systemHelpReply();
     const matched=/^(星空码|绑定信息|提醒|智能问答|公告|热帖|攻略帖|资讯|菜价|商店|花卉种子|寄售|求购|组队|排行|社区活动|邀请码|谷地工坊)(?:\s+(.*))?$/su.exec(command);if(!matched)return;
     const kind=matched[1]!,argument=matched[2]?.trim()??'',title=communityText(labels[kind as keyof typeof labels]??'community'),signal=AbortSignal.any([options.signal,context.privateCredentialSignal??options.signal,AbortSignal.timeout(100_000)]);
-    const qq=String(context.user_id??''),session=`${qq}:${id}`;
+    const actor=access.identity(context),qq=actor?.owner??'',session=`${qq}:${id}`;
     let writing=false;
     try {
       if(kind==='提醒') {
@@ -101,6 +103,7 @@ export function createCommunityCommands(options:{signal:AbortSignal;directory?:s
         const enabled=new Set(database().reminders().filter(r=>r.bot===context.self_id&&r.group_id===context.group_id).map(r=>r.kind));return communityText('reminderStatus',{lines:Object.values(reminderKinds).map(k=>`${communityText(k)}：${communityText(enabled.has(k)?'on':'off')}`).join('\n')});
       }
       if(kind==='星空码'||kind==='绑定信息') {
+        if(!actor)return communityText('missingProfile',{id});await actor.verify();
         const owner=await identity(qq,id,signal,false);if(!owner)return communityText('missingProfile',{id});
         if(!argument)return communityText('bindInfo',{name:owner.name,uid:owner.uid,code:owner.starCode??communityText('unknown')});
         if(kind==='绑定信息'||!/^[A-Za-z0-9]{4,16}$/u.test(argument)||context.isDelegated)return communityText('invalid');
@@ -111,6 +114,7 @@ export function createCommunityCommands(options:{signal:AbortSignal;directory?:s
       if(kind==='社区活动'&&/^\d+$/u.test(argument)) {const data=row(await api.get('/activities/'+argument,signal));return forward(title,[lines(row(data.item??data))]);}
       const publish=/^发布\s+(.+)$/su.exec(argument),joinTeam=kind==='组队'?/^加入\s+(\d+)$/u.exec(argument):null,ranking=kind==='排行'?/^提交\s+(\S+)\s+(\d+(?:\.\d+)?)\s+(\d+)$/u.exec(argument):null;
       if(publish||joinTeam||ranking||(kind==='邀请码'&&argument)){
+        if(!actor)return communityText('missingProfile',{id});await actor.verify();
         if(context.isDelegated||inflight.has(session))return communityText('invalid');writing=true;inflight.add(session);
         const owner=await identity(qq,id,signal,kind!=='邀请码'&&!joinTeam);if(owner.missingCode)return communityText('missingCode');
         const identityBody={starCode:owner.starCode,authorUid:owner.uid,authorName:owner.name};

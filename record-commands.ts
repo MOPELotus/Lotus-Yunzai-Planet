@@ -1,6 +1,7 @@
+import { createPlanetBusinessAccess, type PlanetBusinessOptions } from './business-scope.ts';
 import { createTranslator } from '../../packages/i18n/index.ts';
 import catalog from './i18n/zh-CN.json';
-import { createProfileStore, MAX_PROFILE_ID, ProfileError } from '@lotus-yunzai/account';
+import { MAX_PROFILE_ID, ProfileError } from '@lotus-yunzai/account';
 import { createProfileHoyoClient, HoyoRequestError } from '@lotus-yunzai/hoyo-client';
 import { readPlanetRecord, type PlanetRecord } from './record-api.ts';
 import type { HoyoTransport } from '../../packages/hoyo-client/credentials.ts';
@@ -11,14 +12,16 @@ const $t = createTranslator('planet', catalog.messages);
 const pattern = /^#(?:星布谷地(战绩|资料|图鉴|居民)|星球名片)(?:\s*档案\s*([1-9]\d{0,2}))?$/u;
 
 export function planetCommands(directory: string | undefined, lifecycle: AbortSignal, transport: HoyoTransport,
-  { render = async (...args) => (await import('./record-card.ts')).renderPlanetCard(...args) }: { readonly render?: PlanetRenderer } = {}): CommandModule {
-  const profiles = createProfileStore(directory), client = createProfileHoyoClient(profiles, transport);
+  { render = async (...args) => (await import('./record-card.ts')).renderPlanetCard(...args), profileScope }: { readonly render?: PlanetRenderer } & PlanetBusinessOptions = {}): CommandModule {
+  const access = createPlanetBusinessAccess(directory, lifecycle, profileScope), profiles = access.profiles, client = createProfileHoyoClient(profiles, transport);
+  lifecycle = access.signal;
   return { name: '@lotus-yunzai/planet', commands: {}, async fallback(message, context) {
     const match = pattern.exec(message); if (!match) return;
-    const id = Number(match[2] ?? 1), qq = String(context.user_id);
-    if (!context.user_id || id > MAX_PROFILE_ID) return $t('lib.planet.missing', { id });
+    const id = Number(match[2] ?? 1), actor = access.identity(context), qq = actor?.owner;
+    if (!qq || id > MAX_PROFILE_ID) return $t('lib.planet.missing', { id });
     const signal = AbortSignal.any([lifecycle, context.privateCredentialSignal ?? lifecycle, AbortSignal.timeout(180_000)]);
     try {
+      await actor!.verify();
       let account = await profiles.accountContext(qq, id);
       let roles;
       try { roles = await client.fetchCheckinRoles(account, 'hyg', signal); }
@@ -32,7 +35,7 @@ export function planetCommands(directory: string | undefined, lifecycle: AbortSi
       const synced = await profiles.syncPlanetCheckinDefaults(qq, id, account.revision, roles, signal);
       account = { ...account, revision: synced.revision };
       const verify = async () => {
-        signal.throwIfAborted();
+        signal.throwIfAborted(); await actor!.verify();
         if ((await profiles.accountContext(qq, id)).revision !== account.revision) throw new ProfileError('changed', $t('lib.planet.changed'));
       };
       await verify();

@@ -1,3 +1,5 @@
+import { createPlanetBusinessAccess } from './business-scope.ts';
+import type { GameCommandIdentity } from '../../lib/scoped-business-identity.ts';
 import { createPlanetGachaCommands } from './gacha-commands.ts';
 import { createPlanetRedeemCommand } from './redeem-command.ts';
 import { isSystemHelpAlias, systemHelpReply } from '../system/help-command.ts';
@@ -10,18 +12,20 @@ import type { HoyoTransport } from '../../packages/hoyo-client/credentials.ts';
 import type { CommandModule } from '../../lib/commands.ts';
 import type { GroupTransport } from '../../lib/adapters/onebot-groups.ts';
 
-export function createModule({ signal, hoyoTransport = fetch, groups }: {
+export function createModule({ signal, hoyoTransport = fetch, groups, profileScope }: {
   readonly signal: AbortSignal;
   readonly hoyoTransport?: HoyoTransport;
   readonly groups?: GroupTransport;
+  readonly profileScope?: GameCommandIdentity;
 }): CommandModule & { dispose(): void } {
+  if(profileScope) signal=AbortSignal.any([signal,profileScope.signal]);
   const readCodes = createPlanetCodeReader(hoyoTransport);
-  const records = planetCommands(Bun.env.LOTUS_PROFILE_DIR || undefined, signal, hoyoTransport);
-  const redeem = createPlanetRedeemCommand(Bun.env.LOTUS_PROFILE_DIR || undefined, signal, hoyoTransport);
+  const records = planetCommands(Bun.env.LOTUS_PROFILE_DIR || undefined, signal, hoyoTransport, {profileScope});
+  const redeem = createPlanetRedeemCommand(Bun.env.LOTUS_PROFILE_DIR || undefined, signal, hoyoTransport, {profileScope});
   const catalog = createCatalogCommands(signal);
-  const gacha = createPlanetGachaCommands(Bun.env.LOTUS_PROFILE_DIR || undefined, signal, hoyoTransport);
-  const community = createCommunityCommands({ signal, profileDirectory: Bun.env.LOTUS_PROFILE_DIR || undefined, hoyoTransport, groups });
-  return {
+  const gacha = createPlanetGachaCommands(Bun.env.LOTUS_PROFILE_DIR || undefined, signal, hoyoTransport, {profileScope});
+  const community = createCommunityCommands({ signal, profileDirectory: Bun.env.LOTUS_PROFILE_DIR || undefined, hoyoTransport, groups: profileScope?.kind==='qqbot'?undefined:groups, profileScope });
+  const module: CommandModule & { dispose(): void } = {
     name: '@lotus-yunzai/planet', commands: {}, dispose() { gacha.dispose(); community.dispose(); },
     async fallback(message, context) {
       const command = normalizePlanetCatalogMessage(message);
@@ -42,4 +46,13 @@ export function createModule({ signal, hoyoTransport = fetch, groups }: {
       return community.fallback?.(message, context);
     },
   };
+  if (!profileScope) return module;
+  const access = createPlanetBusinessAccess(undefined, signal, profileScope);
+  return { ...module, async fallback(message, context) {
+    const actor = access.identity(context);
+    await actor!.verify();
+    const reply = await module.fallback!(message, context);
+    await actor!.verify();
+    return reply;
+  } };
 }

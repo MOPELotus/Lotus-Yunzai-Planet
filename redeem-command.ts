@@ -1,8 +1,8 @@
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { createPlanetBusinessAccess, type PlanetBusinessOptions } from './business-scope.ts';
+import { join } from 'node:path';
 import { createTranslator } from '../../packages/i18n/index.ts';
 import catalog from './i18n/zh-CN.json';
-import { createProfileStore, MAX_PROFILE_ID, ProfileError } from '@lotus-yunzai/account';
+import { MAX_PROFILE_ID, ProfileError } from '@lotus-yunzai/account';
 import { createHoyoClient, HoyoRequestError } from '@lotus-yunzai/hoyo-client';
 import { isRedeemCode, previewRedeemIdentity } from '@lotus-yunzai/hoyo-client/redeem-submit';
 import { createPlanetRedeemSession } from './redeem-session.ts';
@@ -14,26 +14,28 @@ import { createCredentialExchange, type HoyoTransport } from '../../packages/hoy
 const t = createTranslator('planet', catalog.messages);
 const command = /^#星布谷地(?:兑换码使用|cdk-u|兑换)(?:\s+(.*))?$/iu;
 
-export function createPlanetRedeemCommand(directory: string | undefined, lifecycle: AbortSignal, transport: HoyoTransport) {
-  const profiles = createProfileStore(directory), client = createHoyoClient(transport, { profiles, exchange: createCredentialExchange(transport), scope: profiles.credentialRefreshScope, syncRoles: false });
-  const data = dirname(resolve(directory ?? fileURLToPath(new URL('../../data/users', import.meta.url))));
-  const ledger = createManualRedeemLedger(join(data, 'planet/redeem-ledger.json'));
+export function createPlanetRedeemCommand(directory: string | undefined, lifecycle: AbortSignal, transport: HoyoTransport, options: PlanetBusinessOptions = {}) {
+  const access = createPlanetBusinessAccess(directory, lifecycle, options.profileScope), profiles = access.profiles;
+  lifecycle = access.signal;
+  const client = createHoyoClient(transport, { profiles, exchange: createCredentialExchange(transport), scope: profiles.credentialRefreshScope, syncRoles: false });
+  const ledger = createManualRedeemLedger(join(access.dataDirectory, 'redeem-ledger.json'), { current: access.current, signal: access.signal });
   return async (message: string, context: MessageFallbackContext) => {
     const match = command.exec(message);
     if (!match || context.isDelegated || context.message_type === 'terminal') return;
     const input = /^(\S+)(?:\s+档案\s*([1-9]\d{0,2}))?$/u.exec(match[1]?.trim() ?? '');
-    const code = input?.[1], id = Number(input?.[2] ?? 1);
-    if (!code || !isRedeemCode(code) || id > MAX_PROFILE_ID || !context.user_id || !Number.isSafeInteger(context.user_id) || context.user_id < 1) return t('redeem.usage');
+    const code = input?.[1], id = Number(input?.[2] ?? 1), actor = access.identity(context);
+    if (!code || !isRedeemCode(code) || id > MAX_PROFILE_ID || !actor) return t('redeem.usage');
     const signal = AbortSignal.any([lifecycle, context.privateCredentialSignal ?? lifecycle, AbortSignal.timeout(40_000)]);
     let claim: Awaited<ReturnType<typeof ledger.claim>>;
     let possiblySent = false;
     try {
-      let account = await profiles.accountContext(String(context.user_id), id);
+      await actor.verify();
+      let account = await profiles.accountContext(actor.owner, id);
       const identity = previewRedeemIdentity(account);
       if (!identity) return t('redeem.login', {id});
       const verifyProfile = async (expected: ProfileAccountContext) => {
-        signal.throwIfAborted();
-        if ((await profiles.accountContext(String(context.user_id), id)).revision !== expected.revision) throw new ProfileError('changed', t('redeem.changed'));
+        signal.throwIfAborted(); await actor.verify();
+        if ((await profiles.accountContext(actor.owner, id)).revision !== expected.revision) throw new ProfileError('changed', t('redeem.changed'));
         signal.throwIfAborted();
       };
       const roleResult = await client.fetchBoundCheckinRoles(account, 'hyg', signal);

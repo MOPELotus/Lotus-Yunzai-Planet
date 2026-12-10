@@ -1,7 +1,6 @@
+import { createPlanetBusinessAccess, type PlanetBusinessOptions } from './business-scope.ts';
 import { withGachaDiagnostics, diagnoseGachaFailure, gachaDiagnosticStage, observeGachaTransport } from '../../packages/hoyo-client/gacha-diagnostics.ts';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { createProfileStore, MAX_PROFILE_ID, ProfileError, profileCookieAccountId, type ProfileAccountContext, type GameRole } from '@lotus-yunzai/account';
+import { MAX_PROFILE_ID, ProfileError, profileCookieAccountId, type ProfileAccountContext, type GameRole } from '@lotus-yunzai/account';
 import { createHoyoClient } from '@lotus-yunzai/hoyo-client';
 import { createTranslator } from '../../packages/i18n/index.ts';
 import copy from './i18n/zh-CN.json';
@@ -36,17 +35,18 @@ export function createPlanetGachaCommands(directory: string | undefined, lifecyc
   readonly readHistory?: ReadHistory;
   readonly readCatalog?: (transport: HoyoTransport, signal: AbortSignal) => Promise<PlanetGachaPool[]>;
   readonly now?: () => number;
-} = {}): CommandModule & { dispose(): void } {
+} & PlanetBusinessOptions = {}): CommandModule & { dispose(): void } {
   transport = observeGachaTransport(transport);
-  const profiles = createProfileStore(directory), client = createHoyoClient(transport);
-  const dataDirectory = join(dirname(resolve(directory ?? fileURLToPath(new URL('../../data/users', import.meta.url)))), 'planet');
+  const access = createPlanetBusinessAccess(directory, lifecycle, options.profileScope), profiles = access.profiles, client = createHoyoClient(transport);
+  lifecycle = access.signal;
+  const dataDirectory = access.dataDirectory;
   const confirmations = new Map<string, Confirmation>(), updating = new Set<string>();
   const now = options.now ?? Date.now;
   const render: Render = options.render ?? (async (...args) => (await import('./gacha-card.ts')).renderPlanetGachaCard(...args));
   const renderMaterials: RenderMaterials = options.renderMaterials ?? (async (...args) => (await import('./gacha-card.ts')).renderPlanetGachaMaterials(...args));
   const readHistory: ReadHistory = options.readHistory ?? (async (...args) => (await import('./gacha-session.ts')).readPlanetSessionHistory(...args));
   let store: ReturnType<typeof createPlanetGachaStore> | undefined, disposed = false;
-  const archiveStore = () => store ??= createPlanetGachaStore(dataDirectory);
+  const archiveStore = () => store ??= createPlanetGachaStore(dataDirectory, { ownerKey: options.profileScope?.owner, current: access.current });
   function dispose() { if (disposed) return; disposed = true; lifecycle.removeEventListener('abort',dispose); confirmations.clear(); store?.close(); store = undefined; }
   lifecycle.addEventListener('abort', dispose, {once:true});
   async function chooseRole(account: ProfileAccountContext, signal: AbortSignal): Promise<GameRole> {
@@ -71,18 +71,19 @@ export function createPlanetGachaCommands(directory: string | undefined, lifecyc
   return { name:'@lotus-yunzai/planet-gacha',commands:{},dispose, async fallback(message, context) {
     const match = pattern.exec(message);
     if (!match || context.isDelegated || context.message_type === 'terminal') return;
-    const id = Number(match[2] ?? 1), qq = String(context.user_id), action = match[1];
-    if (!Number.isSafeInteger(context.user_id) || !context.user_id || context.user_id < 1 || id > MAX_PROFILE_ID) return t('gacha.missing',{id});
+    const id = Number(match[2] ?? 1), actor = access.identity(context), qq = actor?.owner, action = match[1];
+    if (!actor || !qq || id > MAX_PROFILE_ID) return t('gacha.missing',{id});
     if (disposed || lifecycle.aborted) return;
     const signal = AbortSignal.any([lifecycle,context.privateCredentialSignal ?? lifecycle,AbortSignal.timeout(180_000)]);
-    const key = `${context.self_id ?? ''}:${qq}:${id}`;
+    const key = `${access.conversationKey ?? context.self_id ?? ''}:${qq}:${id}`;
     let updatingAccount: string | undefined;
     return withGachaDiagnostics({ game:'planet', qq, profileId:id, signal:lifecycle }, async()=>{
     try {
+      await actor.verify();
       const account = await profiles.accountContext(qq,id), accountId = profileCookieAccountId(account.account);
       if (!accountId) throw new GachaCommandError('missing');
       const verify = async () => {
-        signal.throwIfAborted();
+        signal.throwIfAborted(); await actor.verify();
         const current = await profiles.accountContext(qq,id);
         if (current.revision !== account.revision || profileCookieAccountId(current.account) !== accountId) throw new GachaCommandError('changed');
         if (disposed) throw new GachaCommandError('changed');
