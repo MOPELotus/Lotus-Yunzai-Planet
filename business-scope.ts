@@ -1,7 +1,7 @@
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createProfileStore } from '@lotus-yunzai/account';
-import { resolveGameCommandIdentity, isScopedBusinessIdentity, type GameCommandIdentity } from '../../lib/scoped-business-identity.ts';
+import { resolveGameCommandIdentity, isScopedBusinessIdentity, matchesScopedBusinessIdentity, type GameCommandIdentity } from '../../lib/scoped-business-identity.ts';
 import type { CommandContext } from '../../lib/commands.ts';
 
 export interface PlanetBusinessOptions { readonly profileScope?: GameCommandIdentity }
@@ -13,7 +13,8 @@ export function createPlanetBusinessAccess(directory: string | undefined, lifecy
   const signal = scope ? AbortSignal.any([lifecycle, scope.signal]) : lifecycle;
   const dataDirectory = scope?.dataRoot ? join(scope.dataRoot, 'planet')
     : join(dirname(resolve(directory ?? fileURLToPath(new URL('../../data/users', import.meta.url)))), 'planet');
-  function identity(context: Pick<CommandContext, 'user_id'> & Partial<Pick<CommandContext, 'profileOwner'>>) {
+  function identity(context: Pick<CommandContext, 'user_id'> & Partial<Pick<CommandContext, 'profileOwner' | 'protocolMessage'>>) {
+    if (context.profileOwner && context.protocolMessage && !matchesScopedBusinessIdentity(context.profileOwner, context.protocolMessage)) throw new DOMException('planet-business-message-scope-changed', 'AbortError');
     const actor = resolveGameCommandIdentity(context, profiles, { signal });
     if (scope && (!actor || actor.store !== scope.store || actor.owner !== scope.owner || actor.realmKey !== scope.realmKey || !scope.current())) {
       throw new DOMException('planet-business-scope-changed', 'AbortError');

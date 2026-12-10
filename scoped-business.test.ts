@@ -3,6 +3,7 @@ import { mkdtemp, mkdir, rm, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createProfileStore } from '@lotus-yunzai/account';
+import { protocolConversationKey, type ProtocolIncomingMessage } from '../../lib/adapters/optional-protocol.ts';
 import { issueScopedBusinessIdentity } from '../../lib/scoped-business-identity.ts';
 import type { MessageFallbackContext } from '../../lib/commands.ts';
 import { createPlanetGachaCommands } from './gacha-commands.ts';
@@ -18,13 +19,14 @@ import type { PngRender } from '@lotus-yunzai/skia';
 const role={game_uid:'100000042',region:'prod_gf_cn',game_biz:'hyg_cn',is_chosen:true,nickname:'fixture',level:'1'};
 const pools:PlanetGachaPool[]=Array.from({length:6},(_,i)=>({activityId:300001+i,poolId:10001+i,name:`fixture-${i}`,rules:'fixture',items:[{id:i<3?'60599':i===4?'200018':'200017',slot:5,name:'fixture item',rank:3,probability:'22.5000%',quantity:8}]}));
 const png={png:Buffer.from('fixture'),engine:{renderer:'GPU',device:'fixture'}} as PngRender;
-async function fixture(label='a',permissions:readonly ('game-settings'|'host-maintenance')[]=[]){
+async function fixture(label='a',permissions:readonly ('game-settings'|'host-maintenance')[]=[],kind:'private'|'group'='private'){
  const root=await mkdtemp(join(tmpdir(),'planet-opaque-')),directory=join(root,'profiles'),dataRoot=join(root,'business'),principal=label.repeat(64),owner=`qqbot_${principal}`;
  let active=true;const lifecycle=new AbortController();await mkdir(directory,{mode:0o700});
  await Bun.write(join(directory,owner+'.yaml'),Bun.YAML.stringify({user:{qq:owner},profile:{id:1},account:{ltuid:'123',stuid:'123',stoken:'fixture',stoken_cookie:'stuid=123; stoken=fixture',cookie:'account_id=123; ltuid=123; cookie_token=fixture'}}));
  const store=createProfileStore(directory,{scopedOwner:owner,current:()=>active});
- const scope=issueScopedBusinessIdentity({realmKey:'c'.repeat(64),principal,conversationKey:'private:'+principal,authRevision:'fixture-1',permissions,store,dataRoot,storageOwnerKey:owner,current:()=>active,signal:lifecycle.signal});
- const context={profileOwner:scope,message_type:'private',isMaster:false,isBotMaster:()=>false,normalizedMessage:'',reply:async()=>true} as unknown as MessageFallbackContext;
+ const message:ProtocolIncomingMessage={scope:{adapter:'qqbot',instance:'fixture',platform:'qq',account:'fixture-app'},conversation:{kind,id:'fixture-conversation'},actor:'opaque-'+label,messageId:'fixture-message',parts:[]};
+ const scope=issueScopedBusinessIdentity({realmKey:'c'.repeat(64),principal,conversationKey:protocolConversationKey(message),protocolActor:message.actor,authRevision:'fixture-1',permissions,store,dataRoot,storageOwnerKey:owner,current:()=>active,signal:lifecycle.signal});
+ const context={profileOwner:scope,protocolMessage:message,message_type:kind,isMaster:false,isBotMaster:()=>false,normalizedMessage:'',reply:async()=>true} as unknown as MessageFallbackContext;
  return {root,directory,dataRoot,owner,scope,context,lifecycle,revoke(){active=false;lifecycle.abort();},async close(){lifecycle.abort();await rm(root,{recursive:true,force:true});}};
 }
 test('opaque Planet gacha keeps confirmation, actual archive and all four rendered pages inside its identity namespace',async()=>{
@@ -110,13 +112,13 @@ test('opaque community write routes resolve each author from the scoped role and
 });
 
 test('opaque community reminders require typed permission and successful durable subscription, resume after recreation, deduplicate and stop on unsubscribe',async()=>{
- const f=await fixture('a',['game-settings']),denied=await fixture('b');const enabledAt=Date.parse('2026-12-10T01:00:00Z');let subscribeWorks=false;const subscriptions:unknown[]=[];const delivered:string[]=[];
+ const f=await fixture('a',['game-settings'],'group'),denied=await fixture('b',[],'group');const enabledAt=Date.parse('2026-12-10T01:00:00Z');let subscribeWorks=false;const subscriptions:unknown[]=[];const delivered:string[]=[];
  const delivery={available:true,subscribe:async(task:unknown)=>{subscriptions.push(task);return subscribeWorks;},unsubscribe:async(key:string)=>key==='planet:community:news'};
  const context={...f.context,message_type:'group',protocolDelivery:delivery} as MessageFallbackContext;
  const options={signal:f.lifecycle.signal,profileScope:f.scope,now:()=>enabledAt,transport:async()=>Response.json({retcode:0,data:{list:[{post:{post_id:'12',subject:'new fixture',created_at:enabledAt/1000+1}},{post:{post_id:'11',subject:'old fixture',created_at:enabledAt/1000-1}}]}})};
  let community=createCommunityCommands(options);
  try{
-  const deniedModule=createCommunityCommands({...options,signal:denied.lifecycle.signal,profileScope:denied.scope});try{expect(String(await deniedModule.fallback!('p提醒 开资讯',{...context,profileOwner:denied.scope}))).toContain('管理员');expect(subscriptions).toHaveLength(0);}finally{deniedModule.dispose();}
+  const deniedModule=createCommunityCommands({...options,signal:denied.lifecycle.signal,profileScope:denied.scope});try{expect(String(await deniedModule.fallback!('p提醒 开资讯',{...denied.context,protocolDelivery:delivery}))).toContain('管理员');expect(subscriptions).toHaveLength(0);}finally{deniedModule.dispose();}
   expect(String(await community.fallback!('p提醒 开资讯',context))).not.toContain('已开启');
   expect(String(await community.fallback!('p提醒',context))).toContain('关闭');subscribeWorks=true;
   expect(String(await community.fallback!('p提醒 开资讯',context))).toContain('开启');
@@ -129,4 +131,20 @@ test('opaque community reminders require typed permission and successful durable
   await community.protocolTasks!['planet.community-reminder']!(task);expect(delivered).toHaveLength(1);
   f.revoke();await community.protocolTasks!['planet.community-reminder']!(task);expect(delivered).toHaveLength(1);
  }finally{community.dispose();await f.close();await denied.close();}
+});
+
+test('scoped module verifies the protocol actor and full conversation before public or private business',async()=>{
+ const f=await fixture();let network=0;const module=createModule({signal:f.lifecycle.signal,profileScope:f.scope,hoyoTransport:async()=>{network++;return Response.json({retcode:0,data:{list:[role]}});}});
+ try{
+  expect(await module.fallback!('&帮助',f.context)).toContain('https://www.lotusshared.cn/yunzai/');
+  const message=f.context.protocolMessage!;
+  for(const protocolMessage of [{...message,actor:'other-actor'},{...message,conversation:{...message.conversation,id:'other-conversation'}},{...message,scope:{...message.scope,account:'other-app'}}]){
+   const context={...f.context,protocolMessage};
+   await expect(module.fallback!('&帮助',context)).rejects.toMatchObject({name:'AbortError'});
+   await expect(module.fallback!('&兑换 SYNTHETIC_ONLY',context)).rejects.toMatchObject({name:'AbortError'});
+  }
+  expect(network).toBe(0);
+  // Internal trusted factories may omit the protocol projection; public gateway events always include it.
+  const {protocolMessage:_,...internal}=f.context;expect(await module.fallback!('&帮助',internal as MessageFallbackContext)).toContain('https://www.lotusshared.cn/yunzai/');
+ }finally{module.dispose();await f.close();}
 });
