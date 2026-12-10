@@ -49,7 +49,7 @@ export function createModule({ signal, hoyoTransport = fetch, groups, profileSco
   if (!profileScope) return module;
   const access = createPlanetBusinessAccess(undefined, signal, profileScope);
   return { ...module, async fallback(message, context) {
-    const actor = access.identity(context);
+    const actor = access.identity(context, message);
     await actor!.verify();
     const reply = await module.fallback!(message, context);
     await actor!.verify();

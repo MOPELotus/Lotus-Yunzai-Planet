@@ -1,3 +1,4 @@
+import { matchesQqBotDelegatedExecution } from '../../lib/adapters/qqbot-execute.ts';
 import { createPlanetBusinessAccess, type PlanetBusinessOptions } from './business-scope.ts';
 import { withGachaDiagnostics, diagnoseGachaFailure, gachaDiagnosticStage, observeGachaTransport } from '../../packages/hoyo-client/gacha-diagnostics.ts';
 import { MAX_PROFILE_ID, ProfileError, profileCookieAccountId, type ProfileAccountContext, type GameRole } from '@lotus-yunzai/account';
@@ -70,8 +71,9 @@ export function createPlanetGachaCommands(directory: string | undefined, lifecyc
   }
   return { name:'@lotus-yunzai/planet-gacha',commands:{},dispose, async fallback(message, context) {
     const match = pattern.exec(message);
-    if (!match || context.isDelegated || context.message_type === 'terminal') return;
-    const id = Number(match[2] ?? 1), actor = access.identity(context), qq = actor?.owner, action = match[1];
+    if (!match || context.message_type === 'terminal') return;
+    if (context.isDelegated && (!matchesQqBotDelegatedExecution(context) || !['抽卡记录','抽取记录'].includes(match[1]!))) return;
+    const id = Number(match[2] ?? 1), actor = access.identity(context, message), qq = actor?.owner, action = match[1];
     if (!actor || !qq || id > MAX_PROFILE_ID) return t('gacha.missing',{id});
     if (disposed || lifecycle.aborted) return;
     const signal = AbortSignal.any([lifecycle,context.privateCredentialSignal ?? lifecycle,AbortSignal.timeout(180_000)]);
@@ -93,6 +95,11 @@ export function createPlanetGachaCommands(directory: string | undefined, lifecyc
         gachaDiagnosticStage('archive-read');
         const archive = archiveStore().read(qq,id,accountId);
         if (!archive) return t('gacha.noArchive');
+        if(context.isDelegated){
+          const approved=await profiles.planetRoleCatalog(qq,id,{ownedOnly:true});
+          if(!approved.roles.some(role=>role.uid===archive.identity.uid&&role.region===archive.identity.region&&role.gameBiz==='hyg_cn'))throw new GachaCommandError('missing');
+          await verify();
+        }
         return await cards(archive,id,signal,verify);
       }
       const confirmation = confirmations.get(key);

@@ -17,7 +17,7 @@ export function planetCommands(directory: string | undefined, lifecycle: AbortSi
   lifecycle = access.signal;
   return { name: '@lotus-yunzai/planet', commands: {}, async fallback(message, context) {
     const match = pattern.exec(message); if (!match) return;
-    const id = Number(match[2] ?? 1), actor = access.identity(context), qq = actor?.owner;
+    const id = Number(match[2] ?? 1), actor = access.identity(context, message), qq = actor?.owner;
     if (!qq || id > MAX_PROFILE_ID) return $t('lib.planet.missing', { id });
     const signal = AbortSignal.any([lifecycle, context.privateCredentialSignal ?? lifecycle, AbortSignal.timeout(180_000)]);
     try {
@@ -29,6 +29,10 @@ export function planetCommands(directory: string | undefined, lifecycle: AbortSi
         if (!(error instanceof HoyoRequestError) || ![-100,10001,10101,10102,10103].includes(error.retcode ?? 0)) throw error;
         account = await client.refreshCredentials(account);
         roles = await client.fetchCheckinRoles(account, 'hyg', signal);
+      }
+      if(context.isDelegated&&actor!.kind==='qqbot'){
+        const approved=await profiles.planetRoleCatalog(qq,id,{ownedOnly:true});
+        roles=roles.filter(role=>approved.roles.some(owned=>owned.uid===role.uid&&owned.region===role.region&&owned.gameBiz===role.gameBiz));
       }
       let role = roles.find(role => role.chosen) ?? roles[0];
       if (!role) return $t('lib.planet.missing', { id });
@@ -46,7 +50,7 @@ export function planetCommands(directory: string | undefined, lifecycle: AbortSi
         await verify();
         account = await client.refreshCredentials(account);
         const refreshedRoles = await client.fetchCheckinRoles(account, 'hyg', signal);
-        role = refreshedRoles.find(candidate => candidate.uid === role!.uid && candidate.region === role!.region);
+        role = refreshedRoles.find(candidate => candidate.uid === role!.uid && candidate.region === role!.region && candidate.gameBiz === role!.gameBiz);
         if (!role) return $t('lib.planet.missing', { id });
         record = await readPlanetRecord({ ...account, role }, transport, { signal, verify });
       }

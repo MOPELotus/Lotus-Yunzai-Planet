@@ -23,7 +23,7 @@ export function createPlanetRedeemCommand(directory: string | undefined, lifecyc
     const match = command.exec(message);
     if (!match || context.isDelegated || context.message_type === 'terminal') return;
     const input = /^(\S+)(?:\s+档案\s*([1-9]\d{0,2}))?$/u.exec(match[1]?.trim() ?? '');
-    const code = input?.[1], id = Number(input?.[2] ?? 1), actor = access.identity(context);
+    const code = input?.[1], id = Number(input?.[2] ?? 1), actor = access.identity(context, message);
     if (!code || !isRedeemCode(code) || id > MAX_PROFILE_ID || !actor) return t('redeem.usage');
     const signal = AbortSignal.any([lifecycle, context.privateCredentialSignal ?? lifecycle, AbortSignal.timeout(40_000)]);
     let claim: Awaited<ReturnType<typeof ledger.claim>>;

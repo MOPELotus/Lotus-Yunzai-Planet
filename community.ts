@@ -115,7 +115,7 @@ export function createCommunityCommands(options:{signal:AbortSignal;directory?:s
     if(command==='社区帮助')return systemHelpReply();
     const matched=/^(星空码|绑定信息|提醒|智能问答|公告|热帖|攻略帖|资讯|菜价|商店|花卉种子|寄售|求购|组队|排行|社区活动|邀请码|谷地工坊)(?:\s+(.*))?$/su.exec(command);if(!matched)return;
     const kind=matched[1]!,argument=matched[2]?.trim()??'',title=communityText(labels[kind as keyof typeof labels]??'community'),signal=AbortSignal.any([options.signal,context.privateCredentialSignal??options.signal,AbortSignal.timeout(100_000)]);
-    const actor=access.identity(context),qq=actor?.owner??'',session=`${qq}:${id}`;
+    const actor=access.identity(context, message),qq=actor?.owner??'',session=`${qq}:${id}`;
     let writing=false;
     try {
       if(kind==='提醒') {

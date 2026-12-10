@@ -12,6 +12,7 @@ import { createPlanetGachaStore } from './gacha-store.ts';
 import { createPlanetRedeemCommand } from './redeem-command.ts';
 import { createCommunityCommands } from './community.ts';
 import { createCommunityState } from './community-state.ts';
+import { createPlanetBusinessAccess } from './business-scope.ts';
 import { createModule } from './index.ts';
 import { createCommunityApi } from './community-api.ts';
 import { planetCommands } from './record-commands.ts';
@@ -172,4 +173,14 @@ test('real durable runtime gives same-group reminders one authorized owner witho
   clock+=60000;await runtime.tick();expect(writes).toBe(1);
   expect(String(await modules.get(b.scope.protocolActor)!.fallback!('p提醒 关资讯',bind(b)))).toContain('关闭');expect(await readdir(join(a.root,'tasks'))).toHaveLength(0);
  }finally{await runtime.close();for(const module of modules.values())module.dispose();await a.close();await b.close();}
+});
+
+test('legacy numeric record delegation keeps its existing identity while opaque messages cannot fall back to numeric ownership',async()=>{
+ const f=await fixture();try{
+  const legacy=createPlanetBusinessAccess(f.directory,f.lifecycle.signal);
+  expect(legacy.identity({user_id:42,isDelegated:true})!.owner).toBe('42');
+  expect(()=>legacy.identity({user_id:42,protocolMessage:f.context.protocolMessage})).toThrow('planet-business-scope-required');
+  const scoped=createPlanetBusinessAccess(undefined,f.lifecycle.signal,f.scope);
+  expect(()=>scoped.identity({...f.context,isDelegated:true})).toThrow('planet-business-delegation-invalid');
+ }finally{await f.close();}
 });
