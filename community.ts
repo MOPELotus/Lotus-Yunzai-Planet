@@ -126,7 +126,7 @@ export function createCommunityCommands(options:{signal:AbortSignal;directory?:s
             if(context.isDelegated||!options.profileScope.allows('game-settings'))return communityText('permission');
             if(!context.protocolDelivery?.available)return communityText('failure',{title});
             const reminder=reminderKinds[toggle[2]!]!,key=`planet:community:${reminder}`,enabledAt=(options.now??Date.now)();
-            const saved=toggle[1]==='开'?await context.protocolDelivery.subscribe({key,type:'planet.community-reminder',intervalMs:60_000,payload:{kind:reminder,enabledAt}}):await context.protocolDelivery.unsubscribe(key);
+            const saved=toggle[1]==='开'?await context.protocolDelivery.subscribe({key,scope:'conversation-singleton',type:'planet.community-reminder',intervalMs:60_000,payload:{kind:reminder,enabledAt}}):await context.protocolDelivery.unsubscribe(key,'conversation-singleton','planet.community-reminder');
             access.verifyCurrent();if(!saved)return communityText('failure',{title});
             database().setScopedReminder(access.conversationKey,reminder,toggle[1]==='开'?enabledAt:undefined);
             return communityText('reminderSaved',{title:communityText(reminder),state:communityText(toggle[1]==='开'?'on':'off')});
