@@ -1,3 +1,4 @@
+import { selectOwnedPlanetRole } from './role-selection.ts';
 import { createPlanetBusinessAccess, type PlanetBusinessOptions } from './business-scope.ts';
 import { createTranslator } from '../../packages/i18n/index.ts';
 import catalog from './i18n/zh-CN.json';
@@ -34,7 +35,7 @@ export function planetCommands(directory: string | undefined, lifecycle: AbortSi
         const approved=await profiles.planetRoleCatalog(qq,id,{ownedOnly:true});
         roles=roles.filter(role=>approved.roles.some(owned=>owned.uid===role.uid&&owned.region===role.region&&owned.gameBiz===role.gameBiz));
       }
-      let role = roles.find(role => role.chosen) ?? roles[0];
+      let role = await selectOwnedPlanetRole(profiles, account, roles, 'first');
       if (!role) return $t('lib.planet.missing', { id });
       const synced = await profiles.syncPlanetCheckinDefaults(qq, id, account.revision, roles, signal);
       account = { ...account, revision: synced.revision };

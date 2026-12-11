@@ -12,7 +12,7 @@ async function fixture(run: (env: { profiles: Parameters<typeof createPlanetAuto
  const root=await mkdtemp(join(tmpdir(),'planet-auto-redeem-')),directory=join(root,'users');await mkdir(directory);
  await Bun.write(join(directory,'42.yaml'),Bun.YAML.stringify({user:{qq:'42'},profile:{id:1},account:{ltuid:'123',stuid:'123',stoken:'fixture',stoken_cookie:'stuid=123; stoken=fixture',cookie:'account_id=123; ltuid=123; cookie_token=fixture'}}));
  const store=createProfileStore(directory);let enabled=true;
- const profiles={accountContext:store.accountContext,saveRefreshedCredentials:store.saveRefreshedCredentials,saveRoles:store.saveRoles,async planetRedeemSettings(qq:string,id:number){return {enabled,loggedIn:true,revision:(await store.accountContext(qq,id)).revision,notify:{enabled:true,prefer:'private' as const,fallbackGroups:[]}};},async listPlanetRedeemProfiles(){return [{qq:'42',profileId:1}];}};
+ const profiles={planetRoleCatalog:store.planetRoleCatalog,accountContext:store.accountContext,saveRefreshedCredentials:store.saveRefreshedCredentials,saveRoles:store.saveRoles,async planetRedeemSettings(qq:string,id:number){return {enabled,loggedIn:true,revision:(await store.accountContext(qq,id)).revision,notify:{enabled:true,prefer:'private' as const,fallbackGroups:[]}};},async listPlanetRedeemProfiles(){return [{qq:'42',profileId:1}];}};
  try {await run({profiles,journal:join(root,'planet/redeem-ledger.json'),profileFile:join(directory,'42.yaml'),setEnabled:on=>{enabled=on;}});} finally {await rm(root,{recursive:true,force:true});}
 }
 test('planet automatic redemption filters expiry, uses CN role and browser UA, aggregates once and shares manual ledger',()=>fixture(async({profiles,journal})=>{
@@ -195,4 +195,17 @@ test('default automatic scan merges public code source once and excludes source-
   return Response.json({retcode:0,data:{list:[role]}});
  },{journal,wait:async()=>{},signal:new AbortController().signal,notify:async()=>{}});
  await runner.run();await runner.run();expect(reads).toBe(1);expect(writes).toEqual(['NEWDISCOVERY']);
+}));
+
+test('automatic redemption uses the selected owned Planet UID and skips stale selections',()=>fixture(async({profiles,journal,profileFile})=>{
+ const selected={...role,game_uid:'100000043',is_chosen:false};
+ const document=Bun.YAML.parse(await Bun.file(profileFile).text()) as any;
+ await Bun.write(profileFile,Bun.YAML.stringify({...document,account:{...document.account,current_uid:{hyg:selected.game_uid}}}));
+ let owned=true;const writes:string[]=[];
+ const runner=createPlanetAutoRedeemRunner(profiles,async(url)=>{
+  if(url.hostname==='hyg-sdk-s.mihoyo.com'){writes.push(url.searchParams.get('uid')!);return Response.json({retcode:0,data:{}});}
+  return Response.json({retcode:0,data:{list:owned?[role,selected]:[role]}});
+ },{journal,wait:async()=>{},signal:new AbortController().signal,codes,notify:async()=>{}});
+ await runner.run();expect(writes).toEqual([selected.game_uid,selected.game_uid]);
+ owned=false;await runner.run();expect(writes).toEqual([selected.game_uid,selected.game_uid]);
 }));

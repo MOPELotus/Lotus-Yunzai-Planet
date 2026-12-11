@@ -4,7 +4,7 @@
   "branch": "main",
   "license": "AGPL-3.0",
   "licenseFile": "LICENSE",
-  "reviewedHead": "e8d44a7d26199062a8c278f36c5a222345781bac",
+  "reviewedHead": "fe052f90b94b0e532090ce86f1c44f2e05f53ec3",
   "adoptedHead": "57cc3c345f3f3b0296ebd9cbd9870e0113ab79d1",
   "adoption": "scoped-adaptation",
   "scopes": [
@@ -50,9 +50,9 @@
         "community-state.ts"
       ],
       "localSha256": {
-        "community.ts": "e7c284b4d3959cc308bf6098c8f67f1006cdfa68a9f87004bc9072577b691cf7",
-        "community-api.ts": "b4706e98f40949abe18a5ab6a4daad1bac5a5495cf6e56a30db611c86a950d2b",
-        "community-state.ts": "020d5682d0c66435d7ac54fbac34d0f68f76371ad02054d1f0a70566084522be"
+        "community.ts": "752d085a8ff86d501edcbf3398d05b5f7c4c9f11b5e3bd04c93f3c0fd94e2ac5",
+        "community-api.ts": "6764c542bd61af62a9d4dd797f9d05ce21167746dc4be2c14914a7c8faf59e51",
+        "community-state.ts": "9abf84e29958b80b0b0b048278c03c59ca4f3458b68f74024ff71b7637a4f700"
       },
       "sourceSha": "e8d44a7d26199062a8c278f36c5a222345781bac"
     },
@@ -69,8 +69,8 @@
       ],
       "localSha256": {
         "catalog.ts": "6a3ba43f68f6528133d739ae8769e1fa96862ab2bf0a9cb5647e25ef602d258e",
-        "community.ts": "f9867ff29365c4cc863d1273c3dfcb61c940341cb2489a55cd90f09241a5e80e",
-        "launch-code.ts": "2cfb7efae01c90271a1183e60f014bb7651813747a06caa2635f2a1193e107f0"
+        "community.ts": "752d085a8ff86d501edcbf3398d05b5f7c4c9f11b5e3bd04c93f3c0fd94e2ac5",
+        "launch-code.ts": "e162c7a40ac77ff59226aa0c7850568639630f7e184660baecdb57ea8e8743e2"
       }
     },
     {
@@ -86,7 +86,7 @@
       ],
       "localSha256": {
         "shop-page.ts": "2937614578aa55050d0dcf656eaa46656f65fd3ed83c87f570444cc96b54a6b4",
-        "community.ts": "f9867ff29365c4cc863d1273c3dfcb61c940341cb2489a55cd90f09241a5e80e",
+        "community.ts": "752d085a8ff86d501edcbf3398d05b5f7c4c9f11b5e3bd04c93f3c0fd94e2ac5",
         "catalog-card.ts": "bfc674aa78f0be6c81bfe0a0c4f96b3d896d5bc69251c81fd14a6b9784a0954d"
       }
     },
@@ -104,7 +104,7 @@
       ],
       "localSha256": {
         "shop-page.ts": "2937614578aa55050d0dcf656eaa46656f65fd3ed83c87f570444cc96b54a6b4",
-        "community.ts": "f9867ff29365c4cc863d1273c3dfcb61c940341cb2489a55cd90f09241a5e80e"
+        "community.ts": "752d085a8ff86d501edcbf3398d05b5f7c4c9f11b5e3bd04c93f3c0fd94e2ac5"
       }
     },
     {
@@ -122,7 +122,7 @@
       ],
       "localSha256": {
         "community-market.ts": "3195d4bb440fc4a114dc933eb7ac9d082280c3b7444a13b6e14629d0ec5586ca",
-        "community.ts": "f9867ff29365c4cc863d1273c3dfcb61c940341cb2489a55cd90f09241a5e80e",
+        "community.ts": "752d085a8ff86d501edcbf3398d05b5f7c4c9f11b5e3bd04c93f3c0fd94e2ac5",
         "shop-page.ts": "2937614578aa55050d0dcf656eaa46656f65fd3ed83c87f570444cc96b54a6b4"
       },
       "evidence": "internal/upstream-sync/20261206-noon/planet-diff",
@@ -139,7 +139,7 @@
         "shop-page.ts"
       ],
       "localSha256": {
-        "community.ts": "f9867ff29365c4cc863d1273c3dfcb61c940341cb2489a55cd90f09241a5e80e",
+        "community.ts": "752d085a8ff86d501edcbf3398d05b5f7c4c9f11b5e3bd04c93f3c0fd94e2ac5",
         "shop-page.ts": "2937614578aa55050d0dcf656eaa46656f65fd3ed83c87f570444cc96b54a6b4"
       }
     },
@@ -159,10 +159,38 @@
       ],
       "localSha256": {
         "code-sources.ts": "be07799ed4a786f4a822cc8c6d1f7ded7327f17bed17984251fff2216b58c4bd",
-        "launch-code.ts": "2cfb7efae01c90271a1183e60f014bb7651813747a06caa2635f2a1193e107f0",
-        "auto-redeem.ts": "d7a9926aa246e72b77418d81eb734445960ebe05616769ecc60bd8e40394309c",
-        "index.ts": "353b23174ccd5f9c899593c8cdf80fac5fbf7e230dedc43ad6a13868470db907"
+        "launch-code.ts": "e162c7a40ac77ff59226aa0c7850568639630f7e184660baecdb57ea8e8743e2",
+        "auto-redeem.ts": "e701b8d38697e592973ae7925752551f8dfee4081a906340edc42cc924d049b1",
+        "index.ts": "73d1ffef45e89b02d2a7a5d49c14394495f5fd89a4d7a4a8fc73c50dfc1ea189"
       }
+    },
+    {
+      "id": "native-selected-role-consistency",
+      "sourceSha": "fe052f90b94b0e532090ce86f1c44f2e05f53ec3",
+      "sourcePaths": [
+        "dist/apps/account.js",
+        "dist/apps/mys.js",
+        "dist/lib/plugin.js",
+        "dist/lib/sharedRole.js"
+      ],
+      "localPaths": [
+        "role-selection.ts",
+        "community.ts",
+        "record-commands.ts",
+        "redeem-command.ts",
+        "auto-redeem.ts",
+        "gacha-commands.ts"
+      ],
+      "localSha256": {
+        "role-selection.ts": "89bfd44bbb2d84aad6d0aefc536bf915ac8f1bf6be4dde528f23078b771ae7a4",
+        "community.ts": "752d085a8ff86d501edcbf3398d05b5f7c4c9f11b5e3bd04c93f3c0fd94e2ac5",
+        "record-commands.ts": "d3c5c5ace9433c237926c7736ad3d856e75a8e575744993a4f09040e176f3b97",
+        "redeem-command.ts": "8f836bf3e1efe5fff25d94375eed84ced1e160dcb7c1ff1c5e321aa9d60215ca",
+        "auto-redeem.ts": "e701b8d38697e592973ae7925752551f8dfee4081a906340edc42cc924d049b1",
+        "gacha-commands.ts": "77ed2160261aa6ce8cd3acb80090ee9c9bec0a05317da3eca465c7cc9e27705d"
+      },
+      "adaptation": "native-profile-current_uid.hyg; fresh-official-ownership-required; no-genshin-plugin-dependency",
+      "validation": "121 tests / 7489 assertions passed; fixture-only writes; no live redemption or community write"
     }
   ],
   "resources": {
@@ -2475,7 +2503,8 @@
       "https://www.miyoushe.com/planet/article/79884348",
       "https://www.miyoushe.com/planet/article/79969394",
       "https://www.miyoushe.com/planet/article/79971286",
-      "https://www.easck.net/handbook/2026/12-04/1224147.shtml"
+      "https://www.easck.net/handbook/2026/12-04/1224147.shtml",
+      "https://www.miyoushe.com/planet/article/80185205"
     ],
     "serverValidatedCodes": {
       "date": "2026-12-04",
@@ -2486,7 +2515,23 @@
       "method": "GET",
       "http": 200,
       "retcode": 0
-    }
+    },
+    "publicCodeAnnouncements": [
+      {
+        "code": "XBGDGOGO",
+        "sourceUrl": "https://www.miyoushe.com/planet/article/80185205",
+        "sourceApi": "https://bbs-api.miyoushe.com/post/wapi/getForumPostList?forum_id=949&gids=10&is_good=false&is_hot=false&page_size=10&sort_type=1",
+        "authorUid": "378227988",
+        "authorCertification": "星布谷地官方账号",
+        "reward": "奇物海哨*5",
+        "deadlineText": "2027年1月5日23:59前",
+        "deadlineInterpretation": "2027-01-05T23:59:00+08:00",
+        "deadlinePrecision": "minute",
+        "deadlineTimezoneBasis": "official CN service announcement; Asia/Shanghai",
+        "redemptionTested": false,
+        "checkedAt": "2026-12-12"
+      }
+    ]
   },
   "officialGacha": {
     "page": "https://planet.mihoyo.com/news?gacha=1",

@@ -1,3 +1,4 @@
+import { selectOwnedPlanetRole } from './role-selection.ts';
 import { matchesQqBotDelegatedExecution } from '../../lib/adapters/qqbot-execute.ts';
 import { createPlanetBusinessAccess, type PlanetBusinessOptions } from './business-scope.ts';
 import { withGachaDiagnostics, diagnoseGachaFailure, gachaDiagnosticStage, observeGachaTransport } from '../../packages/hoyo-client/gacha-diagnostics.ts';
@@ -53,9 +54,9 @@ export function createPlanetGachaCommands(directory: string | undefined, lifecyc
   async function chooseRole(account: ProfileAccountContext, signal: AbortSignal): Promise<GameRole> {
     const roles = await client.fetchCheckinRoles(account, 'hyg', signal);
     const cn = roles.filter(role => role.gameBiz === 'hyg_cn' && role.region === 'prod_gf_cn');
-    const chosen = cn.filter(role => role.chosen), candidates = chosen.length ? chosen : cn;
-    if (candidates.length !== 1) throw new GachaCommandError(roles.length && !cn.length ? 'unsupported' : 'missing');
-    return candidates[0]!;
+    const role = await selectOwnedPlanetRole(profiles, account, cn);
+    if (!role) throw new GachaCommandError(roles.length && !cn.length ? 'unsupported' : 'missing');
+    return role;
   }
   async function cards(archive: PlanetGachaArchive, id: number, signal: AbortSignal, verify: () => Promise<void>) {
     gachaDiagnosticStage('render');
@@ -95,6 +96,9 @@ export function createPlanetGachaCommands(directory: string | undefined, lifecyc
         gachaDiagnosticStage('archive-read');
         const archive = archiveStore().read(qq,id,accountId);
         if (!archive) return t('gacha.noArchive');
+        const selection = await profiles.planetRoleCatalog(qq,id);
+        if (selection.revision !== account.revision) throw new GachaCommandError('changed');
+        if (selection.selected && selection.selected !== archive.identity.uid) return t('gacha.noArchive');
         if(context.isDelegated){
           const approved=await profiles.planetRoleCatalog(qq,id,{ownedOnly:true});
           if(!approved.roles.some(role=>role.uid===archive.identity.uid&&role.region===archive.identity.region&&role.gameBiz==='hyg_cn'))throw new GachaCommandError('missing');

@@ -120,3 +120,17 @@ test('news watermark survives general sent pruning and accepts distinct posts in
  const module=createCommunityCommands({signal:abort.signal,directory,transport:async()=>Response.json({retcode:0,data:{list:posts}}),groups:{onlineBots:()=>[149],async listGroups(){return [];},async sendGroup(_bot,_group,text){sent.push(text);return 42;},async deleteMessage(){}}});
  try{await module.runReminders();expect(sent).toHaveLength(1);const {Database}=await import('bun:sqlite');const bulk=new Database(join(directory,'community.sqlite'));bulk.exec("WITH RECURSIVE seq(x) AS (VALUES(0) UNION ALL SELECT x+1 FROM seq WHERE x<10009) INSERT INTO sent SELECT 149,8,'activity',CAST(x AS TEXT) FROM seq");bulk.close();const prune=createCommunityState(directory);prune.prune();expect(prune.sent(149,7,'news','one')).toBe(false);prune.close();await module.runReminders();expect(sent).toHaveLength(1);posts.push({post:{post_id:'two',subject:'Two',created_at:2}});await module.runReminders();expect(sent).toHaveLength(2);}finally{module.dispose();abort.abort();await rm(directory,{recursive:true,force:true});}
 });
+
+test('community identity and star code follow selected owned UID without fallback to official chosen',async()=>{
+ const directory=await mkdtemp(join(tmpdir(),'planet-community-selected-')),abort=new AbortController(),profileDirectory=join(directory,'users');
+ await import('node:fs/promises').then(fs=>fs.mkdir(profileDirectory));
+ await Bun.write(join(profileDirectory,'42.yaml'),Bun.YAML.stringify({user:{qq:'42'},profile:{id:1},account:{stuid:'67890',ltuid:'67890',stoken:'fixture',cookie:'ltuid=67890; cookie_token=fixture',current_uid:{hyg:'100000043'}}}));
+ let owned=true;const bodies:Record<string,unknown>[]=[];
+ const module=createCommunityCommands({signal:abort.signal,directory:join(directory,'state'),profileDirectory,hoyoTransport:async()=>Response.json({retcode:0,data:{list:[{game_biz:'hyg_cn',game_uid:'100000042',region:'prod_gf_cn',is_chosen:true,nickname:'Other'},...(owned?[{game_biz:'hyg_cn',game_uid:'100000043',region:'prod_gf_cn',nickname:'Selected'}]:[])]}}),transport:async(_url,init)=>{bodies.push(JSON.parse(String(init.body)));return Response.json({success:true,data:{id:1}});}});
+ try{
+  await module.fallback!('p星空码 SELCODE1',{user_id:42} as never);
+  await module.fallback!('p商店 发布 苹果',{user_id:42} as never);
+  expect(bodies).toEqual([{starCode:'SELCODE1',authorUid:'100000043',authorName:'Selected',itemName:'苹果'}]);
+  owned=false;await module.fallback!('p商店 发布 竹笋',{user_id:42} as never);expect(bodies).toHaveLength(1);
+ }finally{module.dispose();abort.abort();await rm(directory,{recursive:true,force:true});}
+});

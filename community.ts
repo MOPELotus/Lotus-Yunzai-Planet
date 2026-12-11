@@ -1,3 +1,4 @@
+import { selectOwnedPlanetRole } from './role-selection.ts';
 import { createPlanetBusinessAccess, type PlanetBusinessOptions } from './business-scope.ts';
 import type { ProtocolBusinessTaskHandler } from '../../lib/protocol-business-tasks.ts';
 import { systemHelpReply } from '../system/help-command.ts';
@@ -43,7 +44,7 @@ export function createCommunityCommands(options:{signal:AbortSignal;directory?:s
   const database=()=>state??=createCommunityState(options.profileScope ? access.dataDirectory : options.directory??access.dataDirectory, {current:access.current});
   const inflight=new Set<string>();let ticking=false,closed=false;
   async function identity(qq:string,id:number,signal:AbortSignal,needsCode=true) {
-    const account=await profiles.accountContext(qq,id),roles=await client.fetchCheckinRoles(account,'hyg',signal),role=roles.find(r=>r.chosen)??roles[0];
+    const account=await profiles.accountContext(qq,id),roles=await client.fetchCheckinRoles(account,'hyg',signal),role=await selectOwnedPlanetRole(profiles,account,roles,'first');
     if(!role)throw new ProfileError('missing','planet-role');
     const verify=async()=>{signal.throwIfAborted();access.verifyCurrent();if((await profiles.accountContext(qq,id)).revision!==account.revision)throw new ProfileError('changed','planet-profile');};
     await verify();const starCode=database().code(qq,id,role.uid);

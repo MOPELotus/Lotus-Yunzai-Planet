@@ -1,3 +1,4 @@
+import { selectOwnedPlanetRole } from './role-selection.ts';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { createProfileStore, ProfileAccountContext } from '@lotus-yunzai/account';
 import { createHoyoClient } from '@lotus-yunzai/hoyo-client';
@@ -11,7 +12,7 @@ import { isRedeemLoginRefusal } from '../../packages/hoyo-client/redeem-renew.ts
 import { createPlanetCodeReader } from './code-sources.ts';
 
 const t = createTranslator('planet', catalog.messages);
-type Profiles = Pick<ReturnType<typeof createProfileStore>, 'accountContext' | 'saveRefreshedCredentials' | 'saveRoles' | 'planetRedeemSettings' | 'listPlanetRedeemProfiles'>;
+type Profiles = Pick<ReturnType<typeof createProfileStore>, 'accountContext' | 'saveRefreshedCredentials' | 'saveRoles' | 'planetRedeemSettings' | 'listPlanetRedeemProfiles' | 'planetRoleCatalog'>;
 type Profile = { readonly qq: string; readonly profileId: number };
 type Code = { readonly code: string; readonly expiresAt?: number; readonly source: string; readonly status?: string };
 
@@ -62,9 +63,9 @@ export function createPlanetAutoRedeemRunner(profiles: Profiles, transport: Hoyo
         if (previewRedeemIdentity(account) !== identity) continue;
         const roles = roleResult.roles;
         const bound = roles.filter(role => role.gameBiz === 'hyg_cn' && role.region === 'prod_gf_cn' && /^[1-9]\d{0,19}$/u.test(role.uid));
-        const chosen = bound.filter(role => role.chosen), choices = chosen.length ? chosen : bound;
-        if (choices.length !== 1) continue;
-        const role = choices[0]!, lines: string[] = [];
+        const role = await selectOwnedPlanetRole(profiles, account, bound);
+        if (!role) continue;
+        const lines: string[] = [];
         let confirmed = false, possiblySent = false;
         let lastSubmissionAt: number | undefined;
         const session = createPlanetRedeemSession(profiles, account, transport, {

@@ -1,3 +1,4 @@
+import { selectOwnedPlanetRole } from './role-selection.ts';
 import { createPlanetBusinessAccess, type PlanetBusinessOptions } from './business-scope.ts';
 import { join } from 'node:path';
 import { createTranslator } from '../../packages/i18n/index.ts';
@@ -43,9 +44,8 @@ export function createPlanetRedeemCommand(directory: string | undefined, lifecyc
       if (previewRedeemIdentity(account) !== identity) return t('redeem.changed');
       const roles = roleResult.roles;
       const bound = roles.filter(role => role.gameBiz === 'hyg_cn' && role.region === 'prod_gf_cn');
-      const chosen = bound.filter(role => role.chosen), choices = chosen.length ? chosen : bound;
-      if (choices.length !== 1) return t('redeem.missing', {id});
-      const role = choices[0]!;
+      const role = await selectOwnedPlanetRole(profiles, account, bound);
+      if (!role) return t('redeem.missing', {id});
       await verifyProfile(account);
       claim = await ledger.claim(identity, 'planet', role, code);
       if (!claim) return t('redeem.duplicate');

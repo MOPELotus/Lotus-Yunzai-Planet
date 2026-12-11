@@ -106,3 +106,20 @@ test('manual risk rejection retains the ledger instead of reopening the same wri
  });
  await redeem('#星布谷地兑换 CODE_RISK_HOLD',context);expect(await redeem('#星布谷地兑换 CODE_RISK_HOLD',context)).toContain('请勿重复');expect(writes).toBe(1);
 }));
+
+
+test('manual redemption honors only the selected owned UID instead of official chosen and never falls back from stale selection',()=>fixture(async(directory,profile)=>{
+ const selected={...role,game_uid:'100000043',is_chosen:false};
+ const document=Bun.YAML.parse(await Bun.file(profile).text()) as any;
+ await Bun.write(profile,Bun.YAML.stringify({...document,account:{...document.account,current_uid:{hyg:selected.game_uid}}}));
+ const writes:string[]=[];let owned=true;
+ const redeem=createPlanetRedeemCommand(directory,new AbortController().signal,async(url)=>{
+  if(url.hostname==='hyg-sdk-s.mihoyo.com'){writes.push(url.searchParams.get('uid')!);return Response.json({retcode:0,data:{}});}
+  return Response.json({retcode:0,data:{list:owned?[role,selected]:[role]}});
+ });
+ expect(await redeem('#星布谷地兑换 SELECTED_ONE',context)).toContain('成功');
+ expect(writes).toEqual([selected.game_uid]);
+ owned=false;
+ expect(await redeem('#星布谷地兑换 SELECTED_TWO',context)).toContain('唯一');
+ expect(writes).toEqual([selected.game_uid]);
+}));

@@ -2,6 +2,7 @@ import { createTranslator as createTextTranslator } from "../../packages/i18n/in
 import messageCatalog from "./i18n/zh-CN.json";
 const $t = createTextTranslator("planet", messageCatalog.messages);
 export const planetLaunchCodes: readonly { readonly code: string; readonly expiresAt?: number; readonly source: string }[] = [
+  { code: 'XBGDGOGO', expiresAt: Date.parse('2027-01-05T23:59:00+08:00'), source: 'https://www.miyoushe.com/planet/article/80185205' },
   { code: 'XBGD1204', expiresAt: Date.parse('2027-01-03T10:00:00+08:00'), source: 'https://www.miyoushe.com/planet/article/79269582' },
   ...['XBGD1204CC', 'XBGDbzYY', 'XBGDtapHP', 'XBGDhykbFX', 'XBGD4399ICON'].map(code => ({ code, source: 'https://www.miyoushe.com/planet/article/79884348' })),
   { code: 'XBGDmysGZ', source: 'https://www.miyoushe.com/planet/article/79969394' },

@@ -15,10 +15,10 @@ test('planet launch code stays in its game module and expires at the official cu
 });
 
 test('channel codes preserve case, have separate expiry and never inherit launch deadline', () => {
- expect(planetLaunchCodes.map(row => row.code)).toEqual(['XBGD1204','XBGD1204CC','XBGDbzYY','XBGDtapHP','XBGDhykbFX','XBGD4399ICON','XBGDmysGZ','HANVT5WDAL86','XBGDwbTT','MWDX1204','XBGD666','XBGDYYDS','XBGDKLxhs','XBGDdyHAO']);
- expect(planetLaunchCodes.filter(row => row.expiresAt !== undefined)).toHaveLength(1);
+ expect(planetLaunchCodes.map(row => row.code)).toEqual(['XBGDGOGO','XBGD1204','XBGD1204CC','XBGDbzYY','XBGDtapHP','XBGDhykbFX','XBGD4399ICON','XBGDmysGZ','HANVT5WDAL86','XBGDwbTT','MWDX1204','XBGD666','XBGDYYDS','XBGDKLxhs','XBGDdyHAO']);
+ expect(planetLaunchCodes.filter(row => row.expiresAt !== undefined)).toHaveLength(2);
  const result=planetLaunchMessages(Date.parse('2030-01-01T00:00:00Z'));
- for(const row of planetLaunchCodes.slice(1))expect(result.messages).toContain(row.code);
+ for(const row of planetLaunchCodes.filter(row=>row.expiresAt===undefined))expect(result.messages).toContain(row.code);
  expect(result.messages.some(message=>message.includes('实际兑换结果'))).toBe(true);
 });
 
@@ -33,4 +33,14 @@ test('public third-party additions retain their source and do not inherit launch
   expect(entry?.expiresAt).toBeUndefined();
   expect(planetLaunchMessages(Date.parse('2030-01-01T00:00:00Z')).messages).toContain(code);
  }
+});
+
+
+test('official winter gift follows its own minute-precision CN cutoff', () => {
+ const entry=planetLaunchCodes.find(row=>row.code==='XBGDGOGO');
+ const cutoff=Date.parse('2027-01-05T23:59:00+08:00');
+ expect(entry).toMatchObject({source:'https://www.miyoushe.com/planet/article/80185205',expiresAt:cutoff});
+ expect(planetLaunchMessages(cutoff-1).messages).toContain('XBGDGOGO');
+ expect(planetLaunchMessages(cutoff).messages).not.toContain('XBGDGOGO');
+ expect(planetLaunchMessages(cutoff).messages).toContain('XBGD666');
 });
