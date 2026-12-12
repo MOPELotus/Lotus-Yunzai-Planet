@@ -91,3 +91,7 @@ Petitopia/Planet-Plugin 固定提交 94736935737287bd57da6a95bdc0384f1360a9f0 �
 ### QQBot 独立身份适配
 
 宿主身份能力接入、独立档案及业务存储、解绑取消和抽取记录确认流程为 Lotus-Yunzai 本地 TypeScript 实现，沿用以上已注明的业务来源与许可，未新增第三方代码移植。QQBot 范围以模拟接口和物理 GPU 卡片验证为准，真实登录未验收；群提醒通过宿主的协议目标与明确权限接入，不复用数字 QQ 群标识或管理员身份。
+
+### 菜谱与格连商店
+
+采用 [Petitopia/Planet-Plugin](https://github.com/Petitopia/Planet-Plugin/commit/81609a300a4ab5a02274c84df692c6ce3d7c19b0) 的菜谱数据、Gameta 料理图片与商店分组规则。固定版本 `81609a300a4ab5a02274c84df692c6ce3d7c19b0` 中的 162 条料理含两条同配方的谷物粥，按名称合并并保留原有 8 道未列出的料理。161 张图片来自上游 `resources/img/gameta-recipe-*.webp`，按内容摘要保存在本地。商店使用本地图片索引与 Skia 卡片。原许可及第三方素材权属说明继续适用。

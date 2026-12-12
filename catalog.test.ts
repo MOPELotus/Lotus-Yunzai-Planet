@@ -3,7 +3,7 @@ import { stat } from 'node:fs/promises';
 import { catalogQuery, catalogDatasets, normalizePlanetCatalogMessage, createCatalogCommands } from './catalog.ts';
 import { catalogArtworkPath } from './catalog-card.ts';
 test('catalog preserves complete reference datasets and uses actual neighbor profile rather than conflicting legacy demo rows', () => {
-    expect(catalogDatasets.recipes.length).toBe(121);
+    expect(catalogDatasets.recipes.length).toBe(169);
     expect(catalogDatasets.creatures.length).toBe(317);
     expect(catalogDatasets.crops.length).toBe(85);
     expect(catalogDatasets.flowers.length).toBe(87);
