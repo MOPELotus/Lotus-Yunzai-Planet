@@ -1,6 +1,10 @@
 import { string, type CommunityRow } from './community-api.ts';
 import { vegetablePrices } from './community-market.ts';
 import type { CatalogEntry, CatalogModel } from './catalog.ts';
+export function shopSearch(argument:string):string {
+  const parsed=/^(详细)(?:\s+(\d+))?$|^(\d+)(?:\s+(.*))?$/u.exec(argument);
+  return (parsed?parsed[4]??'':argument).trim();
+}
 export function shopPage(rows: readonly CommunityRow[], argument: string, title: string, source: string, codeLabel: string, _itemLabel: string, authorLabel: string): CatalogModel {
   const parsed=/^(详细)(?:\s+(\d+))?$|^(\d+)(?:\s+(.*))?$/u.exec(argument);
   const detailed=!!parsed?.[1], requested=Number(parsed?.[2]??parsed?.[3]??1);

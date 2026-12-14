@@ -95,3 +95,5 @@ Petitopia/Planet-Plugin 固定提交 94736935737287bd57da6a95bdc0384f1360a9f0 �
 ### 菜谱与格连商店
 
 采用 [Petitopia/Planet-Plugin](https://github.com/Petitopia/Planet-Plugin/commit/81609a300a4ab5a02274c84df692c6ce3d7c19b0) 的菜谱数据、Gameta 料理图片与商店分组规则。固定版本 `81609a300a4ab5a02274c84df692c6ce3d7c19b0` 中的 162 条料理含两条同配方的谷物粥，按名称合并并保留原有 8 道未列出的料理。161 张图片来自上游 `resources/img/gameta-recipe-*.webp`，按内容摘要保存在本地。商店使用本地图片索引与 Skia 卡片。原许可及第三方素材权属说明继续适用。
+
+相关商店、菜价与提醒读取逻辑按需范围适配自上游 Petitopia/Planet-Plugin（提交 8f14792282084f347cbdacc7a4b8eaef0e831599，许可证 AGPL-3.0），本次采用商店服务端关键字搜索、游标翻页（默认50页、搜索200页）、菜价每种作物按价格排序去重前10个星空码以及提醒复用完整游标读取，因本地角色昵称本来就是已验证游戏角色名而无需采用QQ昵称回退；本仓库仅进行范围适配并保留历史采用点，保持原有许可证与素材来源不变，并非整仓同步。

@@ -11,8 +11,8 @@ import type { GroupTransport } from '../../lib/adapters/onebot-groups.ts';
 import { createCommunityApi, officialInvite, row, string, type CommunityRow } from './community-api.ts';
 import { createCommunityState, type ReminderKind } from './community-state.ts';
 import { segment } from '../../lib/messages.ts';
-import { vegetableTickets, vegetablePrices, habitatItems, habitatSummary } from './community-market.ts';
-import { shopPage, vegetablePage, tradePage } from './shop-page.ts';
+import { vegetableTickets, vegetablePrices, shopItems, habitatItems, habitatSummary } from './community-market.ts';
+import { shopSearch, shopPage, vegetablePage, tradePage } from './shop-page.ts';
 import catalog from './i18n/zh-CN.json';
 const translate = createTranslator('planet', catalog.messages);
 const communityText = (key:string, data?:Record<string,string|number>) => translate(`community.${key}`,data);
@@ -60,7 +60,7 @@ export function createCommunityCommands(options:{signal:AbortSignal;directory?:s
       if(since===undefined)return messages;
       for(const entry of (await news('official',signal)).sort((a,b)=>(a.publishedAt??0)-(b.publishedAt??0)))if(entry.id&&entry.publishedAt!==undefined&&entry.publishedAt>since)messages.push({identity:entry.id,publishedAt:entry.publishedAt,text:communityText('newsReminder',{lines:[entry.title,entry.url].filter(Boolean).join('\n')})});
     }
-    if(kind==='veg'&&(hour===11||hour===19)&&minute<10)messages.push({identity:`${date}:${hour}`,text:communityText('vegReminder',{lines:vegetablePrices(rows(await get(listPaths.菜价))).flatMap(([,items])=>items).slice(0,8).map(lines).join('\n\n')})});
+    if(kind==='veg'&&(hour===11||hour===19)&&minute<10)messages.push({identity:`${date}:${hour}`,text:communityText('vegReminder',{lines:vegetablePrices(await vegetableTickets(get)).flatMap(([,items])=>items).map(lines).join('\n\n')})});
     if(kind==='activity'||kind==='deadline')for(const entry of rows(await get(listPaths.社区活动))) {
       const time=string(kind==='activity'?entry.start_at??entry.startAt??entry.start_time:entry.end_at??entry.endAt??entry.end_time);
       const parsed=Date.parse(/(?:Z|[+-]\d\d:\d\d)$/u.test(time)?time:time.includes('T')?time+'+08:00':time.replace(' ','T')+'+08:00');
@@ -187,7 +187,7 @@ export function createCommunityCommands(options:{signal:AbortSignal;directory?:s
         await owner.verify();return communityText('submitted');
       }
       const path=listPaths[kind as keyof typeof listPaths];if(!path)return communityText('invalid');
-      let list=kind==='菜价'?await vegetableTickets(p=>api.get(p,signal)):kind==='商店'&&argument==='小栖地相关'?await habitatItems(p=>api.get(p,signal)):rows(await api.get(path,signal));
+      let list=kind==='菜价'?await vegetableTickets(p=>api.get(p,signal)):kind==='商店'&&argument==='小栖地相关'?await habitatItems(p=>api.get(p,signal)):kind==='商店'?await shopItems(p=>api.get(p,signal),shopSearch(argument)):rows(await api.get(path,signal));
       if(kind==='商店'&&argument==='小栖地相关')return forward(`${title} · ${communityText('source')}`,habitatSummary(list).map(lines));
       if(kind==='寄售'||kind==='求购'){
         const model=tradePage(list,argument,title,communityText('source'),{code:communityText('starCode'),author:communityText('author'),price:communityText('price'),count:communityText('count'),note:communityText('note')});

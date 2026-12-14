@@ -10,6 +10,17 @@ export async function vegetableTickets(get:(path:string)=>Promise<unknown>) {
  }
  return result;
 }
+export async function shopItems(get:(path:string)=>Promise<unknown>,search='') {
+ const result:CommunityRow[]=[],seen=new Set<string>();let cursor='';
+ const maxPages=search?200:50;
+ for(let page=0;page<maxPages;page++){
+  const data=row(await get('/shop/shop/items?limit=100'+(search?'&search='+encodeURIComponent(search):'')+(cursor?'&cursor='+encodeURIComponent(cursor):'')));
+  if(Array.isArray(data.items))result.push(...data.items.map(row));
+  if(!data.hasMore)return result;
+  const next=string(data.nextCursor);if(!next||seen.has(next))throw Error('community-pagination');seen.add(next);cursor=next;
+ }
+ throw Error('community-pagination');
+}
 export async function habitatItems(get:(path:string)=>Promise<unknown>) {
  const result:CommunityRow[]=[];
  for(let page=1;page<=20;page++){
@@ -29,7 +40,7 @@ export function vegetablePrices(tickets:readonly CommunityRow[]) {
   if(typeof data==='string'){try{data=JSON.parse(data);}catch{}if(typeof data==='string'){for(const part of data.split(/[|,;，；\n]+/u)){const m=/^(.+?)\s*[:：]\s*(-?\d+(?:\.\d+)?)\s*$/u.exec(part.trim());if(m)add(m[1],m[2]);}}}
   const d=row(data);if(Array.isArray(d.crops)&&Array.isArray(d.prices))d.crops.forEach((crop,i)=>add(crop,(d.prices as unknown[])[i]));
  }
- return [...groups].map(([crop,items])=>{const seen=new Set<string>();return [crop,items.toSorted((a,b)=>Number(b.price)-Number(a.price)).filter(item=>{const key=string(item.starCode)||JSON.stringify([null,item.price]);if(seen.has(key))return false;seen.add(key);return true;}).slice(0,5)] as const;}).sort((a,b)=>Number(b[1][0]?.price??-1)-Number(a[1][0]?.price??-1));
+ return [...groups].map(([crop,items])=>{const seen=new Set<string>();return [crop,items.toSorted((a,b)=>Number(b.price)-Number(a.price)).filter(item=>{const key=string(item.starCode)||JSON.stringify([null,item.price]);if(seen.has(key))return false;seen.add(key);return true;}).slice(0,10)] as const;}).sort((a,b)=>Number(b[1][0]?.price??-1)-Number(a[1][0]?.price??-1));
 }
 
 export function habitatSummary(items:readonly CommunityRow[]){

@@ -4,7 +4,7 @@
   "branch": "main",
   "license": "AGPL-3.0",
   "licenseFile": "LICENSE",
-  "reviewedHead": "fe052f90b94b0e532090ce86f1c44f2e05f53ec3",
+  "reviewedHead": "8f14792282084f347cbdacc7a4b8eaef0e831599",
   "adoptedHead": "57cc3c345f3f3b0296ebd9cbd9870e0113ab79d1",
   "adoption": "scoped-adaptation",
   "scopes": [
@@ -2569,5 +2569,31 @@
     "cachedQueryNetworkRequests": 0,
     "displayPages": 4,
     "display": "three-featured-pools-plus-material-summary"
-  }
+  },
+  "incrementalAdoptions": [
+    {
+      "sourceSha": "8f14792282084f347cbdacc7a4b8eaef0e831599",
+      "sourcePaths": [
+        "dist/lib/siteApi.js",
+        "dist/apps/shop.js",
+        "dist/apps/reminder.js"
+      ],
+      "localPaths": [
+        "community.ts",
+        "community-market.ts",
+        "shop-page.ts"
+      ],
+      "localSha256": {
+        "community.ts": "3d8e3e82743994eb1513d285102d023882f6cbde8f0bd449d9a2760e0fa854ff",
+        "community-market.ts": "09ed9b64bdf743075e69ecff9ff998892128038adcce2157ef837abb9fca7f70",
+        "shop-page.ts": "16ace7976c17f56cd4ccc3ba1518f4449031f6d6c55378454d7f4ac22f9feb91"
+      },
+      "verification": [
+        "community-market.test.ts",
+        "community.test.ts",
+        "shop-page.test.ts"
+      ],
+      "adoption": "scoped-adaptation"
+    }
+  ]
 }
