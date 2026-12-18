@@ -11,7 +11,7 @@ import type { GroupTransport } from '../../lib/adapters/onebot-groups.ts';
 import { createCommunityApi, officialInvite, row, string, type CommunityRow } from './community-api.ts';
 import { createCommunityState, type ReminderKind } from './community-state.ts';
 import { segment } from '../../lib/messages.ts';
-import { vegetableTickets, vegetablePrices, shopItems, habitatItems, habitatSummary } from './community-market.ts';
+import { vegetableTickets, vegetablePrices, shopItems, tradeItems, habitatItems, habitatSummary } from './community-market.ts';
 import { shopSearch, shopPage, vegetablePage, tradePage } from './shop-page.ts';
 import catalog from './i18n/zh-CN.json';
 const translate = createTranslator('planet', catalog.messages);
@@ -187,7 +187,7 @@ export function createCommunityCommands(options:{signal:AbortSignal;directory?:s
         await owner.verify();return communityText('submitted');
       }
       const path=listPaths[kind as keyof typeof listPaths];if(!path)return communityText('invalid');
-      let list=kind==='菜价'?await vegetableTickets(p=>api.get(p,signal)):kind==='商店'&&argument==='小栖地相关'?await habitatItems(p=>api.get(p,signal)):kind==='商店'?await shopItems(p=>api.get(p,signal),shopSearch(argument)):rows(await api.get(path,signal));
+      let list=kind==='菜价'?await vegetableTickets(p=>api.get(p,signal)):kind==='商店'&&argument==='小栖地相关'?await habitatItems(p=>api.get(p,signal)):kind==='商店'?await shopItems(p=>api.get(p,signal),shopSearch(argument)):(kind==='寄售'||kind==='求购')?await tradeItems(p=>api.get(p,signal),path.split('?')[0]!,shopSearch(argument)):rows(await api.get(path,signal));
       if(kind==='商店'&&argument==='小栖地相关')return forward(`${title} · ${communityText('source')}`,habitatSummary(list).map(lines));
       if(kind==='寄售'||kind==='求购'){
         const model=tradePage(list,argument,title,communityText('source'),{code:communityText('starCode'),author:communityText('author'),price:communityText('price'),count:communityText('count'),note:communityText('note')});

@@ -48,3 +48,14 @@ export function habitatSummary(items:readonly CommunityRow[]){
  for(const item of items){const name=string(item.item_name??item.itemName).trim(),code=string(item.star_code??item.starCode).trim();if(!name||!code)continue;const codes=grouped.get(name)??[];if(!codes.includes(code)&&codes.length<3)codes.push(code);grouped.set(name,codes);}
  return [...grouped].map(([item_name,codes])=>({item_name,star_code:codes.join('、')}));
 }
+
+export async function tradeItems(get:(path:string)=>Promise<unknown>,path:string,search='') {
+ const result:CommunityRow[]=[],seen=new Set<string>();let cursor='';
+ for(let page=0;page<400;page++){
+  const data=row(await get(path+'?limit=100'+(search?'&search='+encodeURIComponent(search):'')+(cursor?'&cursor='+encodeURIComponent(cursor):'')));
+  if(Array.isArray(data.items))result.push(...data.items.map(row));
+  if(!data.hasMore)return result;
+  const next=string(data.nextCursor);if(!next||seen.has(next))throw Error('community-pagination');seen.add(next);cursor=next;
+ }
+ throw Error('community-pagination');
+}

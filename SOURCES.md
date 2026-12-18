@@ -97,3 +97,6 @@ Petitopia/Planet-Plugin 固定提交 94736935737287bd57da6a95bdc0384f1360a9f0 �
 采用 [Petitopia/Planet-Plugin](https://github.com/Petitopia/Planet-Plugin/commit/81609a300a4ab5a02274c84df692c6ce3d7c19b0) 的菜谱数据、Gameta 料理图片与商店分组规则。固定版本 `81609a300a4ab5a02274c84df692c6ce3d7c19b0` 中的 162 条料理含两条同配方的谷物粥，按名称合并并保留原有 8 道未列出的料理。161 张图片来自上游 `resources/img/gameta-recipe-*.webp`，按内容摘要保存在本地。商店使用本地图片索引与 Skia 卡片。原许可及第三方素材权属说明继续适用。
 
 相关商店、菜价与提醒读取逻辑按需范围适配自上游 Petitopia/Planet-Plugin（提交 8f14792282084f347cbdacc7a4b8eaef0e831599，许可证 AGPL-3.0），本次采用商店服务端关键字搜索、游标翻页（默认50页、搜索200页）、菜价每种作物按价格排序去重前10个星空码以及提醒复用完整游标读取，因本地角色昵称本来就是已验证游戏角色名而无需采用QQ昵称回退；本仓库仅进行范围适配并保留历史采用点，保持原有许可证与素材来源不变，并非整仓同步。
+
+
+本轮改动参考 Petitopia/Planet-Plugin（18fe0c4c44ff6a6bb4d255529ca5316996b7ff3e）的分页读取实现，仅用于修复 Lotus-Yunzai 谷地子仓既有寄售/求购查询漏读后页数据的问题（limit=100、search 与 nextCursor 分页，最多 400 页且在 cursor 缺失或重复时抛错），保留原有 tradePage 分组渲染、身份与写入确认边界，不照搬上游发布图片流程、不新增上游未提供的接口或域名，也不实际发布交易，沿用模块既有许可。

@@ -30,3 +30,10 @@ test('shop commands keep pagination and detail modes out of server search',async
  const {shopSearch}=await import('./shop-page.ts');
  expect(shopSearch('详细 2')).toBe('');expect(shopSearch('3')).toBe('');expect(shopSearch('2 小灯')).toBe('小灯');expect(shopSearch('小灯 2')).toBe('小灯 2');
 });
+
+test('trade cursor reads include later results and encode the backend search',async()=>{
+ const {tradeItems}=await import('./community-market.ts');const paths:string[]=[];
+ const items=await tradeItems(async path=>{paths.push(path);return paths.length===1?{items:[{id:1}],hasMore:true,nextCursor:'next & cursor'}:{items:[{id:2}],hasMore:false};},'/shop/consignment/items','苹果 & 竹笋');
+ expect(items.map(x=>x.id)).toEqual([1,2]);expect(paths[0]).toContain('search='+encodeURIComponent('苹果 & 竹笋'));expect(paths[1]).toContain('cursor='+encodeURIComponent('next & cursor'));
+ let reads=0;await expect(tradeItems(async()=>{reads++;return {items:[],hasMore:true,nextCursor:'repeat'};},'/shop/wanted/items')).rejects.toThrow('community-pagination');expect(reads).toBe(2);
+});
