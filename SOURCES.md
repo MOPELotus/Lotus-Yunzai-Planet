@@ -100,3 +100,9 @@ Petitopia/Planet-Plugin 固定提交 94736935737287bd57da6a95bdc0384f1360a9f0 �
 
 
 本轮改动参考 Petitopia/Planet-Plugin（18fe0c4c44ff6a6bb4d255529ca5316996b7ff3e）的分页读取实现，仅用于修复 Lotus-Yunzai 谷地子仓既有寄售/求购查询漏读后页数据的问题（limit=100、search 与 nextCursor 分页，最多 400 页且在 cursor 缺失或重复时抛错），保留原有 tradePage 分组渲染、身份与写入确认边界，不照搬上游发布图片流程、不新增上游未提供的接口或域名，也不实际发布交易，沿用模块既有许可。
+
+本模块基于官方“好星友市集”页面（[https://act.mihoyo.com/planet/event/e20261204market-r3pqf8/index.html](https://act.mihoyo.com/planet/event/e20261204market-r3pqf8/index.html)）及官方登录 SDK（[https://webstatic.mihoyo.com/dora/biz/mihoyo-event-login/v2/main.js](https://webstatic.mihoyo.com/dora/biz/mihoyo-event-login/v2/main.js)）的公开协议独立实现，未复制第三方代码、未新增素材，也不包含私有签名或加密研究。接口基址为 [https://api-takumi.mihoyo.com/event/hyg_wet_market](https://api-takumi.mihoyo.com/event/hyg_wet_market)，涵盖 `GET /shop/home`、`/market/my_posts`、`/market/list`（无后端分页参数）及 `POST /market/publish`、`/goods/publish`；登录校验调用官方 SDK 声明的 POST [https://api-takumi.mihoyo.com/common/badge/v1/login/account](https://api-takumi.mihoyo.com/common/badge/v1/login/account)。官方内容权利归米哈游所有，公开可读脚本不等同于官方开放 API 授权，本仓独立实现沿用 AGPL-3.0 协议。
+
+来源脚本记录涵盖初始页面脚本 `index_6d7099fe8c1de6a2d385.js`（SHA256: `33cc4659746c5362958d9031e3cffe08da642421b0b3297971fab6b2818b515d`）、当前同目录页面脚本 `index_33afcdc52b1b544f2a55.js`（SHA256: `35ce48d15571adff9e67d8e54e42b4a378cf74acb1c603a3aa7befc5278511c3`）、样式脚本 `styles_fc4233d570c433210431.js`（SHA256: `fe1afd2529633f74ea3aa605c1c577d259fbe75e0fca4237f8e58cfed7fe0c1a`）以及官方 SDK `main.js`（SHA256: `1314363475b4c50b240d8822fb306dc66da165372fd48cd022d0f7f579a20975`），完整哈希校验清单亦记录于仓库 `SOURCES.json` 中。
+
+真实账号登录与业务写入尚未验收。

@@ -2458,7 +2458,9 @@
     "record-api.ts",
     "record-commands.ts",
     "record-card.ts",
-    "launch-code.ts"
+    "launch-code.ts",
+    "official-market-api.ts",
+    "official-market.ts"
   ],
   "sharedServices": [
     "account",
@@ -2595,5 +2597,60 @@
       ],
       "adoption": "scoped-adaptation"
     }
-  ]
+  ],
+  "officialMarket": {
+    "page": "https://act.mihoyo.com/planet/event/e20261204market-r3pqf8/index.html",
+    "scripts": [
+      {
+        "url": "https://act.mihoyo.com/planet/event/e20261204market-r3pqf8/index_6d7099fe8c1de6a2d385.js",
+        "sha256": "33cc4659746c5362958d9031e3cffe08da642421b0b3297971fab6b2818b515d"
+      },
+      {
+        "url": "https://webstatic.mihoyo.com/dora/biz/mihoyo-event-login/v2/main.js",
+        "sha256": "1314363475b4c50b240d8822fb306dc66da165372fd48cd022d0f7f579a20975"
+      },
+      {
+        "url": "https://act.mihoyo.com/planet/event/e20261204market-r3pqf8/styles_0febb88729974f72eed9.js",
+        "sha256": "fd46ea30b6d9b1d0b51ed453171028248b431fa982fbd467aafdff99df5e7679"
+      },
+      {
+        "url": "https://act.mihoyo.com/planet/event/e20261204market-r3pqf8/vendors_8db7241da56db30e1e5e.js",
+        "sha256": "defc50690f11b4212cbd5a8a8b5c96a0ed1f8eecc717f9b57d12c3ead965d174"
+      },
+      {
+        "url": "https://act.mihoyo.com/planet/event/e20261204market-r3pqf8/index_33afcdc52b1b544f2a55.js",
+        "sha256": "35ce48d15571adff9e67d8e54e42b4a378cf74acb1c603a3aa7befc5278511c3"
+      },
+      {
+        "url": "https://act.mihoyo.com/planet/event/e20261204market-r3pqf8/styles_fc4233d570c433210431.js",
+        "sha256": "fe1afd2529633f74ea3aa605c1c577d259fbe75e0fca4237f8e58cfed7fe0c1a"
+      }
+    ],
+    "authenticationEndpoint": "https://api-takumi.mihoyo.com/common/badge/v1/login/account",
+    "base": "https://api-takumi.mihoyo.com/event/hyg_wet_market",
+    "adoptedRoutes": [
+      "GET /shop/home",
+      "GET /market/my_posts",
+      "GET /market/list",
+      "POST /market/publish",
+      "POST /goods/publish"
+    ],
+    "implementation": "independent-typescript",
+    "authentication": "official-account-sdk-contract-with-ephemeral-response-cookies",
+    "localPaths": [
+      "official-market-api.ts",
+      "official-market.ts",
+      "index.ts"
+    ],
+    "localSha256": {
+      "official-market-api.ts": "fc9601c46f1786c5b4383c1d998797c5f357e09fe7bf56b1d85a2f1a1ee2d27e",
+      "official-market.ts": "bc8efe04345b9d1508f79e5398a74e9b2ffd2e330d4528431653832c6b473633",
+      "index.ts": "edfb856b463e442e2e7bae8458aea7847cb469a8fdf203e8745f3c8c270cce62"
+    },
+    "validation": "fixtures-only",
+    "liveAuthenticatedReadVerified": false,
+    "livePublishVerified": false,
+    "assetsAdded": false,
+    "seedPublishing": "disabled-by-current-official-frontend"
+  }
 }

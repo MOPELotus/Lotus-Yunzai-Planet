@@ -6,6 +6,7 @@ import { isSystemHelpAlias, systemHelpReply } from '../system/help-command.ts';
 import { planetCommands } from './record-commands.ts';
 import { createCatalogCommands, normalizePlanetCatalogMessage } from './catalog.ts';
 import { createCommunityCommands } from './community.ts';
+import { createOfficialMarketCommands } from './official-market.ts';
 import { planetLaunchCodeReply } from './launch-code.ts';
 import { createPlanetCodeReader } from './code-sources.ts';
 import type { HoyoTransport } from '../../packages/hoyo-client/credentials.ts';
@@ -25,8 +26,9 @@ export function createModule({ signal, hoyoTransport = fetch, groups, profileSco
   const catalog = createCatalogCommands(signal);
   const gacha = createPlanetGachaCommands(Bun.env.LOTUS_PROFILE_DIR || undefined, signal, hoyoTransport, {profileScope});
   const community = createCommunityCommands({ signal, profileDirectory: Bun.env.LOTUS_PROFILE_DIR || undefined, hoyoTransport, groups: profileScope?.kind==='qqbot'?undefined:groups, profileScope });
+  const market = createOfficialMarketCommands({ signal, profileDirectory: Bun.env.LOTUS_PROFILE_DIR || undefined, hoyoTransport, profileScope });
   const module: CommandModule & { dispose(): void } = {
-    name: '@lotus-yunzai/planet', commands: {}, protocolTasks: community.protocolTasks, dispose() { gacha.dispose(); community.dispose(); },
+    name: '@lotus-yunzai/planet', commands: {}, protocolTasks: community.protocolTasks, dispose() { gacha.dispose(); community.dispose(); market.dispose(); },
     async fallback(message, context) {
       const command = normalizePlanetCatalogMessage(message);
       if (isSystemHelpAlias(message)) return systemHelpReply();
@@ -41,6 +43,8 @@ export function createModule({ signal, hoyoTransport = fetch, groups, profileSco
       if (record !== undefined) return record;
       const history = await gacha.fallback?.(query, context);
       if (history !== undefined) return history;
+      const official = await market.fallback?.(message, context);
+      if (official !== undefined) return official;
       const info = await catalog.fallback?.(message, context);
       if (info !== undefined) return info;
       return community.fallback?.(message, context);

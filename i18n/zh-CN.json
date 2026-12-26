@@ -35,6 +35,10 @@
     "gacha.error": {
       "description": "抽卡更新失败诊断",
       "source": "gacha-commands.ts"
+    },
+    "market": {
+      "description": "谷地原生子仓好星友市集相关提示文本",
+      "source": "plugins/planet/official-market.ts"
     }
   },
   "messages": {
@@ -250,7 +254,37 @@
     "gacha.error.unsupported": "当前游戏版本或所选区服暂不支持",
     "gacha.error.render": "记录图片生成失败，可稍后重新尝试查询本地记录",
     "gacha.error.api-rejected": "官方接口拒绝了本次请求，已记录返回错误码",
-    "gacha.error.unknown": "更新过程未完成，已记录异常诊断信息"
+    "gacha.error.unknown": "更新过程未完成，已记录异常诊断信息",
+    "market.title": "好星友市集",
+    "market.home": "自家菜市",
+    "market.posts": "本人发布",
+    "market.crops": "菜价",
+    "market.seeds": "种子",
+    "market.goods": "商品",
+    "market.starCode": "星空码",
+    "market.refresh": "距刷新剩余 {seconds} 秒",
+    "market.item": "{name}：{price}",
+    "market.post": "[{type}] 记录 {id}：{items}",
+    "market.empty": "{title}暂无数据",
+    "market.missingProfile": "未找到档案 {id} 对应的本人档案或角色信息",
+    "market.changed": "当前档案已变更，请重新执行",
+    "market.invalid": "参数有误，请查看帮助文档：[https://www.lotusshared.cn/yunzai/](https://www.lotusshared.cn/yunzai/)",
+    "market.permission": "仅限本人操作，不支持代为查询发布或同步",
+    "market.failed": "官方市集读取失败，可前往官方页面查看：{url}",
+    "market.expired": "官方认证失败或已过期，请重新登录",
+    "market.risk": "官方需要安全验证，请前往官方页面处理：{url}",
+    "market.rate": "请求过于频繁，请稍后再试",
+    "market.published": "官方已返回发布成功，记录编号：{id}",
+    "market.writeFailure": "发布结果不明，请前往官方页面核对，避免重复发布：{url}",
+    "market.codeUnavailable": "官方未返回有效的星空码",
+    "market.codeSaved": "已同步本人当前角色星空码至本地：{code}",
+    "market.prices": "官方好星友市集菜价",
+    "market.current": "本期",
+    "market.previous": "上一期",
+    "market.priceUnavailable": "当前仅有官方倍率参考，实际菜价未就绪，暂无法发布菜价。",
+    "market.multiplier": "{name}：{change}（官方倍率涨跌百分比参考，非实际菜价）",
+    "market.unavailable": "当前官方数据为空或实际菜价未就绪，未提交发布请求。",
+    "market.seedUnavailable": "官方当前未开放种子发布，本工具不发起种子发布请求；可前往官方页面查看：{url}"
   },
   "parameters": {
     "catalog.total": {
@@ -296,6 +330,46 @@
     },
     "gacha.sinceFeatured": {
       "count": "count"
+    },
+    "market.refresh": {
+      "seconds": "seconds"
+    },
+    "market.item": {
+      "name": "name",
+      "price": "price"
+    },
+    "market.post": {
+      "type": "type",
+      "id": "id",
+      "items": "items"
+    },
+    "market.empty": {
+      "title": "title"
+    },
+    "market.missingProfile": {
+      "id": "id"
+    },
+    "market.failed": {
+      "url": "url"
+    },
+    "market.risk": {
+      "url": "url"
+    },
+    "market.published": {
+      "id": "id"
+    },
+    "market.writeFailure": {
+      "url": "url"
+    },
+    "market.codeSaved": {
+      "code": "code"
+    },
+    "market.multiplier": {
+      "name": "name",
+      "change": "change"
+    },
+    "market.seedUnavailable": {
+      "url": "url"
     }
   }
 }
