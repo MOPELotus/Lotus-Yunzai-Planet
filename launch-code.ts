@@ -30,8 +30,18 @@ export function planetLaunchMessages(now: number, codes: readonly { readonly cod
   };
 }
 
+export function parsePlanetLaunchCodeCommand(message: string): { readonly international: boolean } | undefined {
+  const text = message.trim();
+  if (/^(?:[&＆]|#星布谷地|#星布|#杏鲍菇|p|pp|planet)(?:公测)?(?:兑换码|code)$/iu.test(text))
+    return { international: false };
+  const match = /^(?:(?:[#*%％，,&＆])?(?:星布谷地|星布|杏鲍菇)|[&＆，,]|p|pp|planet)(国服|国际服)?可用兑换码$/iu.exec(text);
+  if (match) return { international: match[1] === "国际服" };
+}
+
 export function planetLaunchCodeReply(message: string, now = Date.now(), codes?: Parameters<typeof planetLaunchMessages>[1]) {
-  if (!/^(?:[&＆]|#星布谷地|#星布|#杏鲍菇|p|pp|planet)(?:公测)?(?:兑换码|code)$/iu.test(message.trim())) return;
+  const query = parsePlanetLaunchCodeCommand(message);
+  if (!query) return;
+  if (query.international) return $t('redeem-preview.planet-launch.internationalUnavailable');
   const { expired, messages } = planetLaunchMessages(now, codes);
   return expired ? messages.join('\n') : { type: 'forward' as const, nodes: messages };
 }

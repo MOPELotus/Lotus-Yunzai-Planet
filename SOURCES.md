@@ -106,3 +106,6 @@ Petitopia/Planet-Plugin 固定提交 94736935737287bd57da6a95bdc0384f1360a9f0 �
 来源脚本记录涵盖初始页面脚本 `index_6d7099fe8c1de6a2d385.js`（SHA256: `33cc4659746c5362958d9031e3cffe08da642421b0b3297971fab6b2818b515d`）、当前同目录页面脚本 `index_33afcdc52b1b544f2a55.js`（SHA256: `35ce48d15571adff9e67d8e54e42b4a378cf74acb1c603a3aa7befc5278511c3`）、样式脚本 `styles_fc4233d570c433210431.js`（SHA256: `fe1afd2529633f74ea3aa605c1c577d259fbe75e0fca4237f8e58cfed7fe0c1a`）以及官方 SDK `main.js`（SHA256: `1314363475b4c50b240d8822fb306dc66da165372fd48cd022d0f7f579a20975`），完整哈希校验清单亦记录于仓库 `SOURCES.json` 中。
 
 真实账号登录与业务写入尚未验收。
+
+
+参考 [kissnavel/genshin](https://github.com/kissnavel/genshin/commit/21a9479421712500f07c5d4b2a05c395cb4df674)（SHA `21a9479421712500f07c5d4b2a05c395cb4df674`，仓库未见 `LICENSE` 文件且 `package.json` 无 `license` 字段，许可未明确）的公开可用兑换码查询行为，经独立实现完成命令前缀解析修复及地区与游戏别名分流，未复制其代码。星布谷地国际服暂未接通公开兑换码来源，不返回国服兑换码。

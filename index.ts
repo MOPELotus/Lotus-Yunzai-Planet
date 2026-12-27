@@ -7,7 +7,7 @@ import { planetCommands } from './record-commands.ts';
 import { createCatalogCommands, normalizePlanetCatalogMessage } from './catalog.ts';
 import { createCommunityCommands } from './community.ts';
 import { createOfficialMarketCommands } from './official-market.ts';
-import { planetLaunchCodeReply } from './launch-code.ts';
+import { parsePlanetLaunchCodeCommand, planetLaunchCodeReply } from './launch-code.ts';
 import { createPlanetCodeReader } from './code-sources.ts';
 import type { HoyoTransport } from '../../packages/hoyo-client/credentials.ts';
 import type { CommandModule } from '../../lib/commands.ts';
@@ -32,9 +32,15 @@ export function createModule({ signal, hoyoTransport = fetch, groups, profileSco
     async fallback(message, context) {
       const command = normalizePlanetCatalogMessage(message);
       if (isSystemHelpAlias(message)) return systemHelpReply();
-      const launch = /^(?:公测)?(?:兑换码|code)$/iu.test(command ?? '')
-        ? planetLaunchCodeReply(message, Date.now(), await readCodes(signal)) : undefined;
-      if (launch !== undefined) return launch;
+      const launchMessage = context.normalizedMessage || message;
+      const launchQuery = parsePlanetLaunchCodeCommand(launchMessage);
+      if (launchQuery) {
+        const active = context.privateCredentialSignal ? AbortSignal.any([signal, context.privateCredentialSignal]) : signal;
+        if (active.aborted) return;
+        const launch = planetLaunchCodeReply(launchMessage, Date.now(), launchQuery.international ? undefined : await readCodes(active));
+        if (!active.aborted) return launch;
+        return;
+      }
       const query = command === undefined ? message : /^名片(?:\s|$)/u.test(command)
         ? '#星布谷地资料' + command.slice(2) : '#星布谷地' + command;
       const redemption = await redeem(query, context);
