@@ -10,12 +10,18 @@ export function normalizeHolyfoxCodes(payload: unknown): PlanetCode[] {
   return rows.flatMap(value => {
     const row = object(value), code = typeof row.code === 'string' ? row.code.trim() : '';
     if (!isRedeemCode(code)) return [];
+    if (row.server != null && typeof row.server !== 'string' || row.expires_at != null && typeof row.expires_at !== 'string') return [];
     const server = typeof row.server === 'string' ? row.server.trim().toLowerCase() : '';
     if (server && !['cn', '国服', 'hyg_cn', 'prod_gf_cn'].includes(server)) return [];
     const expiry = typeof row.expires_at === 'string' ? row.expires_at.trim() : '';
     let expiresAt: number | undefined;
     if (expiry) {
-      if (!/^\d{4}-\d{2}-\d{2}(?:$|[ T])/u.test(expiry)) return [];
+      const parts = /^(\d{4})-(\d{2})-(\d{2})(?:[ T]([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d)(?:\.\d{1,3})?)?(?:Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?)?$/u.exec(expiry);
+      if (!parts) return [];
+      const year = Number(parts[1]), month = Number(parts[2]), day = Number(parts[3]);
+      const calendar = new Date(0);
+      calendar.setUTCFullYear(year, month - 1, day);
+      if (calendar.getUTCFullYear() !== year || calendar.getUTCMonth() + 1 !== month || calendar.getUTCDate() !== day) return [];
       const date = expiry.length === 10 ? expiry + 'T23:59:59.999+08:00' : /(?:Z|[+-]\d{2}:?\d{2})$/u.test(expiry) ? expiry : expiry.replace(' ', 'T') + '+08:00';
       expiresAt = Date.parse(date);
       if (!Number.isFinite(expiresAt)) return [];

@@ -24,3 +24,21 @@ test('code reader falls back to static codes on oversized response, malformed sc
  }
  let calls=0;const read=createPlanetCodeReader(async()=>{calls++;return Response.json({codes:[]});});const abort=new AbortController();abort.abort();await expect(read(abort.signal)).rejects.toThrow();expect(calls).toBe(0);
 });
+
+test('source rejects invalid calendar dates and malformed field types instead of treating expiry as unknown', () => {
+ const rows = normalizeHolyfoxCodes({codes:[
+  {code:'ROLLOVER',expires_at:'2027-02-30 10:00'},
+  {code:'NUMERIC',expires_at:1},
+  {code:'OBJECT',expires_at:{}},
+  {code:'REGION',server:123},
+  {code:'HOUR',expires_at:'2027-01-03 24:00'},
+  {code:'OFFSET',expires_at:'2027-01-03T10:00:00+25:00'},
+  {code:'LEAP',expires_at:'2028-02-29T10:00:00Z'},
+  {code:'CNDATE',expires_at:'2027-01-03 10:00'},
+  {code:'EMPTY',expires_at:''},
+  {code:'NULL',expires_at:null},
+ ]});
+ expect(rows.map(row => row.code)).toEqual(['LEAP','CNDATE','EMPTY','NULL']);
+ expect(rows[0]?.expiresAt).toBe(Date.parse('2028-02-29T10:00:00Z'));
+ expect(rows[1]?.expiresAt).toBe(Date.parse('2027-01-03T10:00:00+08:00'));
+});
