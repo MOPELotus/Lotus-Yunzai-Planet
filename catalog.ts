@@ -2,7 +2,8 @@ import { systemHelpReply } from '../system/help-command.ts';
 import { createTranslator } from '../../packages/i18n/index.ts';
 import copy from './i18n/zh-CN.json';
 import type { CommandModule } from '../../lib/commands.ts';
-import { segment } from '../../lib/messages.ts';
+import { segment, type MessageReply } from '../../lib/messages.ts';
+import type { ProtocolButton } from '../../lib/adapters/optional-protocol.ts';
 import recipesData from './assets/data/recipes.json';
 import creaturesData from './assets/data/creatures.json';
 import cropsData from './assets/data/crops.json';
@@ -21,6 +22,7 @@ export interface CatalogEntry {
     ])[];
     readonly description?: string;
     readonly parents?: readonly string[];
+    readonly searchTerms?: readonly string[];
 }
 export interface CatalogModel {
     readonly title: string;
@@ -56,10 +58,10 @@ function creatureEntry(row: ObjectData): CatalogEntry { return { name: str(row.n
 function cropEntry(row: ObjectData): CatalogEntry { const legacy = obj(row.giteeDetail), growing = obj(row.growing), rule = obj(growing.ruleDetails); return { name: str(row.name), image: str(row.icon), description: str(row.description), fields: fields(['category', row.kind], ['quality', row.quality], ['days', legacy.time], ['acquire', legacy.seeds_way], ['growth', arr(rule.steps).length ? rule.steps : legacy.crops_way]) }; }
 function flowerEntry(row: ObjectData): CatalogEntry { return { name: str(row.name), image: str(row.icon), fields: fields(['category', row.family], ['quality', row.grade], ['area', row.area]) }; }
 function neighborEntry(row: ObjectData): CatalogEntry { return { name: str(row.name), image: str(row.avatar), description: [str(row.intro_title), str(row.intro_text)].filter(Boolean).join('\n'), fields: [...fields(['origin', row.origin], ['job', row.job], ['birthday', row.birthday]), ...Object.entries(obj(row.giftGuide)).map(([key, value]) => [key, text(value)] as const)] }; }
-function itemEntry(row: ObjectData): CatalogEntry { const d = obj(row.details), rows = facts(d.facts); return { name: str(row.name), image: str(row.icon), description: str(row.description), fields: [...fields(['category', [row.category, row.subcategory]], ['quality', row.quality]), ...rows] }; }
+function itemEntry(row: ObjectData): CatalogEntry { const d = obj(row.details), rows = facts(d.facts); return { searchTerms: [...arr(d.tags), ...arr(d.types)].map(text), name: str(row.name), image: str(row.icon), description: str(row.description), fields: [...fields(['category', [row.category, row.subcategory]], ['quality', row.quality]), ...rows] }; }
 function islandEntries(): CatalogEntry[] { return starseaRegions.flatMap(region => region.islands.map(row => ({ name: row.name, fields: fields(['area', region.title], ['resources', row.specialty], ['creature', row.species], ['description', row.note]) }))); }
 const normalize = (value: string) => value.normalize('NFKC').toLowerCase().replace(/\s+/gu, '');
-function match(row: CatalogEntry, query: string) { const q = normalize(query); return normalize(row.name).includes(q) || normalize(row.fields.map(([k, v]) => k + v).join(' ')).includes(q) || normalize(row.description ?? '').includes(q); }
+function match(row: CatalogEntry, query: string) { const q = normalize(query); return normalize(row.name).includes(q) || normalize(row.fields.map(([k, v]) => k + v).join(' ')).includes(q) || normalize(row.description ?? '').includes(q) || (row.searchTerms ?? []).some(value => normalize(value).includes(q)); }
 function select(rows: CatalogEntry[], query: string) { if (!query)
     return rows; const exact = rows.filter(row => normalize(row.name) === normalize(query)); return exact.length ? exact : rows.filter(row => match(row, query)); }
 const ingredientParents: Record<string, readonly string[]> = { 红色蔬菜: ['蔬菜类'], 绿色蔬菜: ['蔬菜类'], 黄色蔬菜: ['蔬菜类'], 竹笋: ['蔬菜类'], 蘑菇: ['蔬菜类'], 胡萝卜: ['蔬菜类'], 茄子: ['蔬菜类'], 番茄: ['红色蔬菜', '蔬菜类'], 卷心菜: ['绿色蔬菜', '蔬菜类'], 红色水果: ['水果类'], 黄色水果: ['水果类'], 绿色水果: ['水果类'], 牛油果: ['水果类'], 李子: ['水果类'], 蓝莓: ['水果类'], 苹果: ['红色水果', '水果类'], 淡水鱼: ['鱼类'], 海鱼: ['鱼类'], 虾类: ['海鲜'], 龙虾: ['海鲜'], 蟹类: ['海鲜'], 贝类: ['海鲜'], 海胆: ['海鲜'], 鱼类: ['荤菜'], 海鲜: ['荤菜'], 肉: ['荤菜'], 蛋: ['荤菜'], 奶: ['荤菜'], 水果类: ['素食'], 鲜花: ['素食'], 谷物类: ['素食'], 蔬菜类: ['素食'] };
@@ -120,6 +122,12 @@ export function catalogQuery(kind: string, query = ''): CatalogModel {
     else if (kind === '花卉') {
         titleKey = 'flower';
         rows = select(flowers.map(flowerEntry), query);
+        if (query) {
+            const exact = flowers.find(row => normalize(str(row.name)) === normalize(query));
+            const families = new Set((exact ? [exact] : flowers.filter(row => normalize(str(row.family)).includes(normalize(query)) || normalize(str(row.name)).includes(normalize(query)))).map(row => str(row.family)));
+            const routes = flowersData.crossbreed.filter(row => families.has(row.family)).map(row => ({ name: row.result, parents: row.parents, image: str(flowers.find(f => f.name === row.result)?.icon), fields: fields(['category', row.family], ['parents', row.parents], ['quality', row.grade], ['result', row.result]) }));
+            if (routes.length) { rows = [...(exact ? [flowerEntry(exact)] : []), ...routes]; detailed = true; }
+        }
     }
     else if (kind === '友邻' || kind === '生日' || kind === '礼物') {
         titleKey = kind === '生日' ? 'birthday' : kind === '礼物' ? 'gift' : 'neighbor';
@@ -154,37 +162,66 @@ export function catalogQuery(kind: string, query = ''): CatalogModel {
         detailed = true;
     }
     else {
-        rows = kind === '图鉴' || kind === '物品' ? [...catalog.map(itemEntry), ...neighbors.map(neighborEntry)] : catalog.filter(row => str(row.category) === kind || str(row.subcategory) === kind || (kind === '材料' && row.category === '杂物')).map(itemEntry);
+        rows = kind === '图鉴' || kind === '物品' ? [...catalog.map(itemEntry), ...creatures.map(creatureEntry), ...flowers.map(flowerEntry), ...recipes.map(recipeEntry), ...crops.map(cropEntry), ...neighbors.map(neighborEntry)] : catalog.filter(row => str(row.category) === kind || str(row.subcategory) === kind || (kind === '材料' && row.category === '杂物')).map(itemEntry);
         rows = select(rows, query);
     }
-    return { title: [titleKey === 'item' && !['图鉴', '物品'].includes(kind) ? kind : label(titleKey), query].filter(Boolean).join(' · '), entries: rows, detailed: detailed && rows.length <= 8, source: label('source') };
+    return { title: [titleKey === 'item' && !['图鉴', '物品'].includes(kind) ? kind : label(titleKey), query].filter(Boolean).join(' · '), entries: rows, detailed: detailed && (kind === '花卉' || rows.length <= 8), source: label('source') };
 }
-export function createCatalogCommands(signal: AbortSignal): CommandModule {
-    return { name: '@lotus-yunzai/planet-catalog', commands: {}, async fallback(message) {
+export function parseCatalogPage(kind: string, raw = '', list = false): { query: string; page: number } {
+    if (!raw) return { query: '', page: 1 };
+    // A real complete item name wins over a trailing number in its name.
+    if (!list && catalogQuery(kind, raw).entries.some(row => normalize(row.name) === normalize(raw))) return { query: raw, page: 1 };
+    const found = /^(?:(.*?)\s+)?([1-9]\d{0,8})$/u.exec(raw);
+    return found ? { query: found[1]?.trim() ?? '', page: Number(found[2]) } : { query: raw, page: 1 };
+}
+export function catalogPage(model: CatalogModel, requested = 1): CatalogModel {
+    const size = model.detailed ? 4 : 30, total = model.entries.length, pages = Math.max(1, Math.ceil(total / size));
+    const page = Math.min(pages, Math.max(1, Number.isSafeInteger(requested) ? requested : 1));
+    return { ...model, entries: model.entries.slice((page - 1) * size, page * size), pagination: { page, pages, total } };
+}
+export function createCatalogCommands(signal: AbortSignal, options: {
+    render?: (model: CatalogModel, signal: AbortSignal) => Promise<readonly { png: Uint8Array }[]>;
+} = {}): CommandModule {
+    return { name: '@lotus-yunzai/planet-catalog', commands: {}, async fallback(message, context) {
             const command = normalizePlanetCatalogMessage(message);
-            if (command === undefined)
-                return;
-            if (command === '帮助' || command === '图鉴' || command === '物品')
-                return systemHelpReply();
-            if (/^(?:兑换码|code)$/iu.test(command))
-                return label('codesUnavailable');
+            if (command === undefined) return;
+            if (command === '帮助' || command === '图鉴' || command === '物品') return systemHelpReply();
+            if (/^(?:兑换码|code)$/iu.test(command)) return label('codesUnavailable');
             const cleaned = command.replace(/^星屿特产\s+/u, '星屿 ');
-            const parsed = /^(菜谱|图鉴|物品|生物|鱼|海洋生物|海岸生物|陆地生物|作物|变异|花卉|友邻|生日|礼物|星屿|星海|地图|杂交|家具|服饰|发型|材料|植物|露卡果实)(列表)?(?:\s+(.+))?$/u.exec(cleaned);
-            if (!parsed)
-                return;
+            const parsed = /^(菜谱|图鉴|物品|生物|鱼|海洋生物|海岸生物|陆地生物|作物|变异|花卉|友邻|生日|礼物|星屿|星海|地图|杂交|家具|服饰|发型|材料|植物|露卡果实)(列表)?(?:\s+(.+)|(?<=列表)([1-9]\d{0,8}))?$/u.exec(cleaned);
+            if (!parsed) return;
             signal.throwIfAborted();
-            const model = catalogQuery(parsed[1]!, parsed[3] ?? '');
-            if (!model.entries.length)
-                return label('empty');
+            const selection = parseCatalogPage(parsed[1]!, (parsed[3] ?? parsed[4])?.trim() ?? '', !!parsed[2]);
+            const model = catalogPage(catalogQuery(parsed[1]!, selection.query), selection.page);
+            if (!model.entries.length) return label('empty');
             try {
-                const { renderCatalogCards } = await import('./catalog-card.ts');
-                const images = await renderCatalogCards(model, signal);
-                const replies = images.map(image => segment.image(image.png));
-                return replies.length === 1 ? replies[0] : { type: 'forward', nodes: replies };
+                const render = options.render ?? (await import('./catalog-card.ts')).renderCatalogCards;
+                const images = await render(model, signal);
+                signal.throwIfAborted();
+                if (images.length !== 1) throw new Error('catalog-page-image-count');
+                const replies: Exclude<MessageReply, readonly unknown[]>[] = images.map(image => segment.image(image.png));
+                const pagination = model.pagination!;
+                const base = '&' + parsed[1] + (parsed[2] ?? '') + (selection.query ? ' ' + selection.query : '');
+                const buttons: ProtocolButton[] = [];
+                for (const [key, page] of [['prev', pagination.page - 1], ['next', pagination.page + 1]] as const) {
+                    if (page < 1 || page > pagination.pages) continue;
+                    const command = base + ' ' + page;
+                    const caption = label(key);
+                    replies.push(t('catalog.pageHint', { label: caption, command }));
+                    buttons.push({ id: 'planet-page-' + page, label: caption, action: { type: 'command', data: command, enter: true, permission: { type: 'all' } } });
+                }
+                if (buttons.length && context.protocolMessage?.scope.adapter === 'qqbot') {
+                    // QQBot forbids binary media + keyboards in a single API message.
+                    // Explicit Markdown also preserves command buttons in inline mode.
+                    const delivered = await context.reply(replies[0]!);
+                    signal.throwIfAborted();
+                    if (delivered === false) return label('failed');
+                    return [{ type: 'markdown', content: replies.slice(images.length).join('\n') }, { type: 'keyboard', rows: [{ buttons }] }];
+                }
+                return replies.length === 1 ? replies[0] : replies;
             }
             catch {
-                if (signal.aborted)
-                    return;
+                if (signal.aborted) return;
                 return label('failed');
             }
         } };

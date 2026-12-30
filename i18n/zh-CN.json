@@ -285,7 +285,10 @@
     "market.multiplier": "{name}：{change}（官方倍率涨跌百分比参考，非实际菜价）",
     "market.unavailable": "当前官方数据为空或实际菜价未就绪，未提交发布请求。",
     "market.seedUnavailable": "官方当前未开放种子发布，本工具不发起种子发布请求；可前往官方页面查看：{url}",
-    "redeem-preview.planet-launch.internationalUnavailable": "星布谷地国际服暂未接通公开兑换码来源，不返回国服兑换码"
+    "redeem-preview.planet-launch.internationalUnavailable": "星布谷地国际服暂未接通公开兑换码来源，不返回国服兑换码",
+    "catalog.prev": "上一页",
+    "catalog.next": "下一页",
+    "catalog.pageHint": "发送 {command} 切换至{label}"
   },
   "parameters": {
     "catalog.total": {
@@ -371,6 +374,10 @@
     },
     "market.seedUnavailable": {
       "url": "url"
+    },
+    "catalog.pageHint": {
+      "label": "label",
+      "command": "command"
     }
   }
 }

@@ -109,3 +109,5 @@ Petitopia/Planet-Plugin 固定提交 94736935737287bd57da6a95bdc0384f1360a9f0 �
 
 
 参考 [kissnavel/genshin](https://github.com/kissnavel/genshin/commit/21a9479421712500f07c5d4b2a05c395cb4df674)（SHA `21a9479421712500f07c5d4b2a05c395cb4df674`，仓库未见 `LICENSE` 文件且 `package.json` 无 `license` 字段，许可未明确）的公开可用兑换码查询行为，经独立实现完成命令前缀解析修复及地区与游戏别名分流，未复制其代码。星布谷地国际服暂未接通公开兑换码来源，不返回国服兑换码。
+
+参考 Petitopia/Planet-Plugin（固定提交 e550973aa03179b793212f7151c18f64de1bcdcf，涵盖上游合并 20/21/22），保留 AGPL-3.0 协议。本仓库以独立 Bun/TS 实现适配现有图鉴列表与搜索的单页选择及手动页码输入，将查询范围扩展至既有物品、生物、花卉、菜谱、作物与友邻（保留标签/分类查询），并在花卉种名或花种查询中复用既有杂交亲本/结果资料；未同步全仓，亦未引入上游 HTML、Mock 数据或新增素材。
